@@ -1,0 +1,33 @@
+-
+# DataVision
+
+Sistema de análise de dados comerciais desenvolvido em Python.
+
+## Objetivo
+
+Transformar dados de vendas em informações estratégicas para auxiliar na tomada de decisões empresariais.
+
+## Tecnologias
+
+- Python
+- Pandas
+- Matplotlib
+- Seaborn
+- Streamlit
+- SQLite (planejado para futuras versões)
+
+## Funcionalidades planejadas
+
+- Importação de dados CSV e Excel
+- Limpeza e tratamento de dados
+- Análise de vendas
+- Cálculo de faturamento e lucro
+- Visualização de indicadores
+- Geração de relatórios
+
+## Status
+
+Em desenvolvimento.
+
+ 
+

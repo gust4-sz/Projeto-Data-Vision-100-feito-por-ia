@@ -1,0 +1,51 @@
+id_venda,data,produto,categoria,quantidade,preco_unitario,custo_unitario,vendedor
+V001,2026-01-05,Notebook,Eletrônicos,2,3500.00,2800.00,Carlos
+V002,2026-01-06,Mouse,Periféricos,5,80.00,45.00,Ana
+V003,2026-01-07,Teclado,Periféricos,3,150.00,90.00,Pedro
+V004,2026-01-08,Monitor,Eletrônicos,2,1200.00,950.00,Juliana
+V005,2026-01-09,Impressora,Escritório,1,900.00,700.00,Lucas
+V006,2026-01-10,Notebook,Eletrônicos,1,4200.00,3300.00,Carlos
+V007,2026-01-10,Cadeira Gamer,Móveis,2,950.00,680.00,Fernanda
+V008,2026-01-11,Headset,Periféricos,4,220.00,140.00,Ana
+V009,2026-01-11,Webcam,Periféricos,3,280.00,170.00,Pedro
+V010,2026-01-12,Monitor,Eletrônicos,1,1350.00,1050.00,Lucas
+V011,2026-01-13,Notebook,Eletrônicos,3,3800.00,3000.00,Carlos
+V012,2026-01-14,Mouse,Periféricos,8,90.00,50.00,Ana
+V013,2026-01-15,SSD 1TB,Hardware,2,450.00,310.00,Pedro
+V014,2026-01-15,Memória RAM,Hardware,4,320.00,220.00,Juliana
+V015,2026-01-16,Impressora,Escritório,2,850.00,650.00,Fernanda
+V016,2026-01-17,Notebook,Eletrônicos,1,3900.00,3100.00,Carlos
+V017,2026-01-18,Monitor,Eletrônicos,4,1150.00,900.00,Lucas
+V018,2026-01-18,Headset,Periféricos,5,210.00,130.00,Ana
+V019,2026-01-19,Cadeira Gamer,Móveis,1,1100.00,800.00,Fernanda
+V020,2026-01-20,Webcam,Periféricos,6,300.00,190.00,Pedro
+V021,2026-01-21,SSD 1TB,Hardware,3,480.00,330.00,Juliana
+V022,2026-01-22,Notebook,Eletrônicos,2,4100.00,3200.00,Carlos
+V023,2026-01-23,Mouse,Periféricos,10,85.00,48.00,Ana
+V024,2026-01-24,Teclado,Periféricos,4,180.00,110.00,Pedro
+V025,2026-01-25,Monitor,Eletrônicos,2,1400.00,1080.00,Lucas
+V026,2026-01-26,Impressora,Escritório,1,990.00,780.00,Fernanda
+V027,2026-01-27,Notebook,Eletrônicos,3,4300.00,3350.00,Carlos
+V028,2026-01-28,SSD 1TB,Hardware,5,460.00,320.00,Juliana
+V029,2026-01-29,Memória RAM,Hardware,6,310.00,200.00,Pedro
+V030,2026-01-30,Headset,Periféricos,7,240.00,150.00,Ana
+V031,2026-02-01,Notebook,Eletrônicos,2,4000.00,3150.00,Carlos
+V032,2026-02-02,Monitor,Eletrônicos,3,1250.00,980.00,Lucas
+V033,2026-02-03,Mouse,Periféricos,12,75.00,42.00,Ana
+V034,2026-02-04,Webcam,Periféricos,4,310.00,195.00,Pedro
+V035,2026-02-05,Cadeira Gamer,Móveis,2,980.00,700.00,Fernanda
+V036,2026-02-06,SSD 1TB,Hardware,4,500.00,350.00,Juliana
+V037,2026-02-07,Notebook,Eletrônicos,1,4500.00,3500.00,Carlos
+V038,2026-02-08,Impressora,Escritório,2,920.00,710.00,Fernanda
+V039,2026-02-09,Monitor,Eletrônicos,2,1450.00,1120.00,Lucas
+V040,2026-02-10,Teclado,Periféricos,5,170.00,100.00,Pedro
+V041,2026-02-11,Headset,Periféricos,6,230.00,145.00,Ana
+V042,2026-02-12,Notebook,Eletrônicos,2,3900.00,3050.00,Carlos
+V043,2026-02-13,SSD 1TB,Hardware,3,470.00,325.00,Juliana
+V044,2026-02-14,Memória RAM,Hardware,8,290.00,190.00,Pedro
+V045,2026-02-15,Monitor,Eletrônicos,1,1300.00,1000.00,Lucas
+V046,2026-02-16,Cadeira Gamer,Móveis,1,1050.00,760.00,Fernanda
+V047,2026-02-17,Mouse,Periféricos,15,78.00,43.00,Ana
+V048,2026-02-18,Notebook,Eletrônicos,4,4150.00,3250.00,Carlos
+V049,2026-02-19,Impressora,Escritório,3,890.00,680.00,Fernanda
+V050,2026-02-20,Webcam,Periféricos,5,295.00,185.00,Pedro
