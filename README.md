@@ -1,0 +1,180 @@
+# DataVision
+
+**DataVision** é um projeto de análise de vendas da empresa fictícia **Nexus Commerce**. O sistema importa CSV e Excel, identifica inconsistências, prepara os dados, calcula indicadores comerciais, gera gráficos e relatórios e armazena vendas em SQLite.
+
+## Prévia
+
+Os gráficos abaixo foram gerados pelo pipeline com os dados de exemplo incluídos no projeto.
+
+### Faturamento mensal
+
+![Gráfico de faturamento mensal](docs/images/faturamento_mensal.png)
+
+### Lucro bruto por categoria
+
+![Gráfico de lucro por categoria](docs/images/lucro_por_categoria.png)
+
+### Produtos mais vendidos
+
+![Gráfico de produtos mais vendidos](docs/images/produtos_mais_vendidos.png)
+
+### Faturamento e custos
+
+![Comparação de faturamento e custos](docs/images/faturamento_vs_custos.png)
+
+## Funcionalidades
+
+- Importação de arquivos CSV e XLSX com validação das colunas obrigatórias; CSVs detectam o separador, aceitam UTF-8/CP1252 e inferem decimal/milhar nas colunas numéricas.
+- Diagnóstico de ausências, duplicatas completas, IDs repetidos e quantidades negativas.
+- Padronização de textos, conversão de datas e valores numéricos e preservação dos arquivos brutos.
+- Separação de registros inválidos com o motivo para investigação.
+- Cálculo de faturamento, custos, lucro bruto, margem, ticket médio, vendas e unidades.
+- Identificação de produto mais vendido, categoria mais rentável e melhor vendedor.
+- Gráficos de faturamento mensal, lucro por categoria, produtos, vendedores, evolução diária e comparação entre faturamento e custos.
+- Exportação de dados e indicadores para CSV e geração de relatório Excel com abas temáticas.
+- Dashboard Streamlit com filtros por período, produto, categoria e vendedor, além de upload e downloads.
+- Armazenamento e consulta de vendas no SQLite com chave única por venda e histórico de importações.
+
+## Tecnologias
+
+Python 3, Pandas, NumPy, Matplotlib, Seaborn, OpenPyXL, Streamlit, SQLite e Pytest.
+
+O ambiente validado usa Python 3.14.8; as dependências diretas estão fixadas em `requirements.txt` para reproduzir essa configuração.
+
+## Estrutura
+
+```text
+DataVision/
+├── benchmarks/
+│   ├── __init__.py
+│   └── benchmark_analysis.py # comparação reproduzível de desempenho
+├── dashboard/
+│   └── app.py
+├── data/
+│   ├── raw/                 # vendas.csv e vendas_teste.csv
+│   ├── processed/           # CSV processado, criado na execução
+│   └── reports/             # CSVs, Excel e gráficos gerados
+├── database/                # arquivo SQLite criado na execução
+├── docs/
+│   └── images/              # prévias dos gráficos para esta documentação
+├── src/
+│   ├── __init__.py
+│   ├── main.py              # execução integrada do pipeline
+│   ├── data_loader.py       # importação e validação do esquema
+│   ├── data_cleaner.py      # diagnóstico, limpeza e triagem
+│   ├── sales_analysis.py    # indicadores e agregações comerciais
+│   ├── visualization.py     # gráficos Matplotlib e Seaborn
+│   ├── reports.py           # exportação CSV e Excel
+│   ├── formatting.py        # apresentação de valores em pt-BR
+│   ├── export_safety.py     # proteção dos dados exportados
+│   └── database.py          # persistência e consultas SQLite
+├── tests/                   # testes Pytest
+├── requirements.txt
+├── .gitattributes
+└── .gitignore
+```
+
+Os arquivos em `data/raw/` são entradas. O pipeline não os sobrescreve. As saídas em `data/processed/`, `data/reports/` e `database/` são recriadas localmente e ignoradas pelo Git.
+
+## Instalação
+
+Abra um terminal na pasta `DataVision` e crie um ambiente virtual:
+
+```powershell
+python -m venv venv
+```
+
+Ative-o no Windows e instale as dependências:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+No macOS ou Linux, use `source venv/bin/activate` para ativar o ambiente.
+
+## Como executar
+
+Execute o pipeline completo, usando por padrão `data/raw/vendas.csv`:
+
+```powershell
+python -m src.main
+```
+
+Para processar outro arquivo CSV ou XLSX, informe o caminho:
+
+```powershell
+python -m src.main data/raw/vendas_teste.csv
+```
+
+O pipeline grava os registros válidos em `data/processed/vendas_processadas.csv`, as pendências em `data/reports/inconsistencias_vendas.csv`, o relatório Excel e os gráficos em `data/reports/`, e as vendas no banco `database/datavision.db`.
+
+Inicie o dashboard interativo com:
+
+```powershell
+streamlit run dashboard/app.py
+```
+
+O dashboard abre inicialmente a base `vendas.csv`. Use o carregador na barra lateral para analisar outro arquivo CSV ou XLSX. As linhas inválidas ficam separadas para investigação e podem ser baixadas.
+
+Também é possível executar módulos individualmente:
+
+```powershell
+python -m src.data_loader
+python -m src.data_cleaner
+python -m src.sales_analysis
+python -m src.visualization
+python -m src.reports
+python -m src.database
+```
+
+`data_cleaner` usa `vendas_teste.csv` por padrão para demonstrar a limpeza. O pipeline principal usa `vendas.csv`.
+
+## Regras dos indicadores
+
+- **Faturamento:** quantidade multiplicada pelo preço unitário.
+- **Custo total:** quantidade multiplicada pelo custo unitário.
+- **Lucro bruto:** faturamento menos custo total.
+- **Margem:** lucro bruto dividido pelo faturamento, em percentual.
+- **Ticket médio:** faturamento dividido pelo número de IDs de venda únicos.
+- **Produto mais vendido:** produto com maior soma de unidades.
+- **Categoria mais rentável:** categoria com maior lucro bruto.
+- **Melhor vendedor:** vendedor com maior faturamento.
+
+Registros com preço ou custo ausente/inválido, quantidade não positiva, produto ou categoria ausente, data inválida ou ID repetido são enviados para investigação. Vendedor ausente recebe o rótulo `Não Informado`. Duplicatas completas são removidas; IDs repetidos com dados diferentes não são descartados automaticamente.
+
+## Relatórios e banco de dados
+
+O Excel contém as abas `Indicadores`, `Mensal`, `Categorias`, `Produtos`, `Vendedores` e `Vendas`. Os CSVs são exportados em UTF-8 com BOM para facilitar a abertura em planilhas. Textos que poderiam ser interpretados como fórmulas são escapados na cópia exportada; os dados usados pelo pipeline permanecem inalterados.
+
+O banco SQLite usa `id_venda` como chave primária. Importar novamente um lote atualiza os registros existentes em vez de duplicá-los; cada importação também fica registrada na tabela `importacoes`.
+
+## Testes
+
+Execute a suíte a partir da pasta do projeto:
+
+```powershell
+python -m pytest -q
+```
+
+Os testes cobrem importação CSV com vírgula ou ponto e vírgula, decimal brasileiro e decimal em ponto, UTF-8/CP1252 e XLSX, validação de esquema, limpeza, cálculos comerciais, exportação CSV/Excel, gráficos, renderização, upload CSV/XLSX, combinação dos filtros, estado sem resultados e erros de esquema no dashboard, persistência/consulta SQLite e execução ponta a ponta em diretórios isolados.
+
+O workflow GitHub Actions está na raiz deste repositório e filtra alterações em `DATA VISION/DataVision/`. Ele executa a suíte e o benchmark em Linux e Windows nos eventos de push, pull request e também a cada hora, além de permitir execução manual pela aba Actions.
+
+## Benchmark de análise
+
+Compare o fluxo com cálculos separados ao caminho consolidado usando uma base sintética determinística:
+
+```powershell
+python -m benchmarks.benchmark_analysis --rows 50000 --repeat 5
+```
+
+O script confere se KPIs e agregações são equivalentes antes de medir e apresenta a mediana dos tempos. Na execução local de referência, 50 mil linhas levaram 0,162 s no fluxo repetido e 0,072 s na análise consolidada (redução medida de 55,7%). O resultado varia conforme máquina e ambiente.
+
+## Melhorias futuras
+
+- Ampliar cenários para arquivos corrompidos e avaliar desempenho com bases maiores.
+- Adicionar logs estruturados e configuração externa para caminhos e regras.
+- Criar comparações de períodos e indicadores de crescimento.
+- Documentar consultas SQL e disponibilizar filtros adicionais no dashboard.
+- Adicionar screenshots do dashboard em execução e instruções para publicação.
