@@ -342,7 +342,8 @@ if __name__ == "__main__":
     from .sales_analysis import carregar_dados_processados
 
     dados = carregar_dados_processados()
-    quantidade = salvar_vendas(dados, origem="vendas_processadas.csv")
-    print(f"Registros importados/atualizados: {quantidade}")
+    dataset_id = salvar_base(dados, nome="vendas_processadas.csv")
+    quantidade = len(consultar_base(dataset_id))
+    print(f"Registros gravados na base isolada: {quantidade}")
+    print(f"Identificador da base: {dataset_id}")
     print(f"Banco SQLite: {CAMINHO_BANCO}")
-    print(f"Total armazenado: {len(consultar_vendas())}")

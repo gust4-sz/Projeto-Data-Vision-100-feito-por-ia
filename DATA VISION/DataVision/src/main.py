@@ -12,7 +12,7 @@ from .data_cleaner import (
     separar_para_investigacao,
     salvar_resultados,
 )
-from .database import CAMINHO_BANCO, salvar_vendas
+from .database import CAMINHO_BANCO, salvar_base
 from .data_loader import carregar_dados
 from .formatting import formatar_moeda_br
 from .reports import gerar_relatorio_da_analise
@@ -53,8 +53,13 @@ def executar_pipeline(
     arquivos_graficos = gerar_graficos_da_analise(
         analise, Path(diretorio_relatorios) / "graficos"
     )
-    registros_banco = salvar_vendas(
-        dados_validos, origem=caminho_arquivo.name, caminho=caminho_banco
+    dataset_id = salvar_base(
+        dados_validos,
+        nome=caminho_arquivo.name,
+        registros_recebidos=len(dados_originais),
+        duplicatas_removidas=resumo_entrada["duplicatas_completas"],
+        pendencias=pendencias,
+        caminho=caminho_banco,
     )
 
     return {
@@ -65,7 +70,8 @@ def executar_pipeline(
         "arquivos_limpeza": arquivos_limpeza,
         "arquivos_relatorio": arquivos_relatorio,
         "arquivos_graficos": arquivos_graficos,
-        "registros_banco": registros_banco,
+        "registros_banco": len(dados_validos),
+        "dataset_id": dataset_id,
     }
 
 
@@ -94,6 +100,7 @@ def main():
     print(f"Faturamento: {formatar_moeda_br(resultado['indicadores']['faturamento_total'])}")
     print(f"Lucro bruto: {formatar_moeda_br(resultado['indicadores']['lucro_bruto'])}")
     print(f"Linhas gravadas no SQLite: {resultado['registros_banco']}")
+    print(f"Base no SQLite: {resultado['dataset_id']}")
     print("Relatório Excel:", resultado["arquivos_relatorio"]["relatorio_excel"])
     print("Gráficos:", len(resultado["arquivos_graficos"]))
 

@@ -74,7 +74,7 @@ def configurar_estilo():
     )
 
 
-@st.cache_data(show_spinner=False, max_entries=8)
+@st.cache_data(show_spinner=False, max_entries=4)
 def carregar_e_limpar(nome_arquivo, conteudo):
     """Lê CSV/Excel, valida o esquema e devolve dados válidos e pendências."""
     original = carregar_upload(nome_arquivo, conteudo)
@@ -83,7 +83,7 @@ def carregar_e_limpar(nome_arquivo, conteudo):
     return validos, pendencias, len(original)
 
 
-@st.cache_data(show_spinner=False, max_entries=8)
+@st.cache_data(show_spinner=False, max_entries=4)
 def analisar_dados_cacheados(dados):
     """Calcula KPIs e agregações uma vez para cada conjunto filtrado."""
     return analisar_vendas(dados)
@@ -108,7 +108,7 @@ def gerar_csv_download(dados, custo_disponivel=True, quantidade_disponivel=True)
     return dados_exportados.to_csv(index=False).encode("utf-8-sig")
 
 
-@st.cache_data(show_spinner="Preparando relatório Excel...", max_entries=8)
+@st.cache_data(show_spinner="Preparando relatório Excel...", max_entries=4)
 def gerar_excel_cache(dados, custo_disponivel=True, quantidade_disponivel=True):
     return gerar_excel_em_memoria(dados, custo_disponivel, quantidade_disponivel)
 
@@ -132,6 +132,7 @@ def main():
     arquivo_enviado = st.sidebar.file_uploader(
         "Importar vendas",
         type=("csv", "xlsx"),
+        max_upload_size=50,
         help="O arquivo precisa conter as colunas de vendas do DataVision.",
     )
     base_importada = arquivo_enviado is None and "dv_dados_validos" in st.session_state

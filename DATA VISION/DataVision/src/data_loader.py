@@ -5,6 +5,7 @@ from io import BytesIO, StringIO
 from pathlib import Path
 
 import pandas as pd
+from openpyxl import load_workbook
 
 from .data_cleaner import validar_colunas
 
@@ -13,6 +14,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 ARQUIVO = BASE_DIR / "data" / "raw" / "vendas.csv"
 EXTENSOES_ACEITAS = {".csv", ".xlsx"}
 COLUNAS_NUMERICAS = {"quantidade", "preco_unitario", "custo_unitario"}
+LIMITE_UPLOAD_BYTES = 50 * 1024 * 1024
 
 
 def _detectar_separadores_numericos(amostra, separador):
@@ -78,9 +80,57 @@ def _opcoes_csv(amostra_bytes):
     }
 
 
+def _validar_cabecalho_csv(amostra_bytes, opcoes):
+    """Detecta nomes repetidos antes que o Pandas acrescente sufixos às colunas."""
+    try:
+        amostra = amostra_bytes.decode(opcoes["encoding"])
+    except UnicodeDecodeError:
+        amostra = amostra_bytes.decode("cp1252")
+    leitor = csv.reader(StringIO(amostra), delimiter=opcoes["sep"])
+    cabecalho = next(leitor, [])
+    nomes = [str(nome).strip() for nome in cabecalho]
+    duplicadas = pd.Index(nomes)[pd.Index(nomes).duplicated()].unique().tolist()
+    if duplicadas:
+        raise ValueError("O arquivo contém nomes de colunas duplicados: " + ", ".join(duplicadas))
+
+
+def _validar_cabecalho_xlsx(arquivo):
+    """Inspeciona a primeira linha sem deixar o Pandas ocultar cabeçalhos repetidos."""
+    workbook = load_workbook(arquivo, read_only=True, data_only=True)
+    try:
+        planilha = workbook.active
+        cabecalho = next(
+            planilha.iter_rows(min_row=1, max_row=1, values_only=True),
+            (),
+        )
+        nomes = [str(nome).strip() if nome is not None else "" for nome in cabecalho]
+        if any(not nome for nome in nomes):
+            raise ValueError("A primeira linha da planilha contém coluna sem nome.")
+        duplicadas = pd.Index(nomes)[pd.Index(nomes).duplicated()].unique().tolist()
+        if duplicadas:
+            raise ValueError(
+                "O arquivo contém nomes de colunas duplicados: " + ", ".join(duplicadas)
+            )
+    finally:
+        workbook.close()
+
+
+def _ler_xlsx_bytes(conteudo):
+    arquivo = BytesIO(conteudo)
+    _validar_cabecalho_xlsx(arquivo)
+    arquivo.seek(0)
+    return pd.read_excel(arquivo, engine="openpyxl")
+
+
+def _ler_xlsx_arquivo(caminho):
+    _validar_cabecalho_xlsx(caminho)
+    return pd.read_excel(caminho, engine="openpyxl")
+
+
 def _ler_csv(conteudo):
     """Lê bytes de upload CSV comum ou brasileiro."""
     opcoes = _opcoes_csv(conteudo[:8192])
+    _validar_cabecalho_csv(conteudo[:8192], opcoes)
     try:
         return pd.read_csv(BytesIO(conteudo), **opcoes)
     except UnicodeDecodeError:
@@ -95,6 +145,7 @@ def _ler_csv_arquivo(caminho):
     with Path(caminho).open("rb") as arquivo:
         amostra = arquivo.read(8192)
     opcoes = _opcoes_csv(amostra)
+    _validar_cabecalho_csv(amostra, opcoes)
     try:
         return pd.read_csv(caminho, **opcoes)
     except UnicodeDecodeError:
@@ -105,12 +156,32 @@ def _ler_csv_arquivo(caminho):
 
 
 def _validar_e_normalizar_colunas(dados):
-    dados.columns = [str(coluna).strip() for coluna in dados.columns]
+    dados = _normalizar_colunas(dados)
     validar_colunas(dados)
     return dados
 
 
+def _normalizar_colunas(dados):
+    nomes = [str(coluna).strip() for coluna in dados.columns]
+    if any(not nome for nome in nomes):
+        raise ValueError("O arquivo contém coluna sem nome.")
+    duplicadas = pd.Index(nomes)[pd.Index(nomes).duplicated()].unique().tolist()
+    if duplicadas:
+        raise ValueError("O arquivo contém nomes de colunas duplicados: " + ", ".join(duplicadas))
+    dados.columns = nomes
+    return dados
+
+
+def _validar_tamanho_upload(conteudo):
+    if not isinstance(conteudo, (bytes, bytearray)):
+        raise ValueError("O conteúdo do arquivo deve ser enviado em bytes.")
+    if len(conteudo) > LIMITE_UPLOAD_BYTES:
+        limite_mb = max(1, (LIMITE_UPLOAD_BYTES + 1024 * 1024 - 1) // (1024 * 1024))
+        raise ValueError(f"O arquivo excede o limite de {limite_mb} MB.")
+
+
 def _carregar_upload(nome_arquivo, conteudo):
+    _validar_tamanho_upload(conteudo)
     extensao = Path(nome_arquivo).suffix.lower()
     if extensao not in EXTENSOES_ACEITAS:
         aceitas = ", ".join(sorted(EXTENSOES_ACEITAS))
@@ -119,7 +190,7 @@ def _carregar_upload(nome_arquivo, conteudo):
     if extensao == ".csv":
         dados = _ler_csv(conteudo)
     else:
-        dados = pd.read_excel(BytesIO(conteudo), engine="openpyxl")
+        dados = _ler_xlsx_bytes(conteudo)
     return _validar_e_normalizar_colunas(dados)
 
 
@@ -130,6 +201,7 @@ def carregar_upload(nome_arquivo, conteudo):
 
 def carregar_upload_bruto(nome_arquivo, conteudo):
     """Lê CSV/XLSX sem exigir esquema fixo, para permitir mapeamento de colunas."""
+    _validar_tamanho_upload(conteudo)
     extensao = Path(nome_arquivo).suffix.lower()
     if extensao not in EXTENSOES_ACEITAS:
         aceitas = ", ".join(sorted(EXTENSOES_ACEITAS))
@@ -140,15 +212,11 @@ def carregar_upload_bruto(nome_arquivo, conteudo):
     dados = (
         _ler_csv(conteudo)
         if extensao == ".csv"
-        else pd.read_excel(BytesIO(conteudo), engine="openpyxl")
+        else _ler_xlsx_bytes(conteudo)
     )
-    dados.columns = [str(coluna).strip() for coluna in dados.columns]
+    dados = _normalizar_colunas(dados)
     if dados.empty or len(dados.columns) == 0:
         raise ValueError("O arquivo não contém registros para importar.")
-    if any(not coluna for coluna in dados.columns):
-        raise ValueError("O arquivo contém coluna sem nome.")
-    if dados.columns.duplicated().any():
-        raise ValueError("O arquivo contém nomes de colunas repetidos.")
     return dados
 
 
@@ -165,7 +233,7 @@ def carregar_dados(caminho=ARQUIVO):
     dados = (
         _ler_csv_arquivo(caminho)
         if extensao == ".csv"
-        else pd.read_excel(caminho, engine="openpyxl")
+        else _ler_xlsx_arquivo(caminho)
     )
     return _validar_e_normalizar_colunas(dados)
 

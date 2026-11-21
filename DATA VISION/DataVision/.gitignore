@@ -4,6 +4,11 @@ venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.log
 
 # Saídas recriadas pelos módulos de processamento e relatórios
 data/processed/*
@@ -12,3 +17,5 @@ data/reports/*
 !data/reports/.gitkeep
 database/*.db
 database/*.sqlite3
+database/*.db-wal
+database/*.db-shm

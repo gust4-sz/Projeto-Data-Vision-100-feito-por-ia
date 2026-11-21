@@ -1,6 +1,9 @@
+from io import BytesIO
+
 import pandas as pd
 import pytest
 
+import src.data_loader as data_loader
 from src.data_loader import carregar_dados, carregar_upload_bruto
 
 
@@ -93,3 +96,25 @@ def test_carrega_upload_bruto_sem_esquema_fixo():
 def test_upload_bruto_rejeita_arquivo_vazio():
     with pytest.raises(ValueError, match="não contém registros"):
         carregar_upload_bruto("vazio.csv", b"Date,Item\n")
+
+
+def test_upload_bruto_rejeita_cabecalhos_csv_duplicados():
+    with pytest.raises(ValueError, match="colunas duplicados"):
+        carregar_upload_bruto("duplicado.csv", b"Date,Date\n2026-01-01,2026-01-02\n")
+
+
+def test_upload_bruto_rejeita_cabecalhos_xlsx_duplicados():
+    arquivo = BytesIO()
+    pd.DataFrame([["2026-01-01", "2026-01-02"]], columns=["Date", "Date"]).to_excel(
+        arquivo, index=False
+    )
+
+    with pytest.raises(ValueError, match="colunas duplicados"):
+        carregar_upload_bruto("duplicado.xlsx", arquivo.getvalue())
+
+
+def test_upload_rejeita_arquivo_acima_do_limite(monkeypatch):
+    monkeypatch.setattr(data_loader, "LIMITE_UPLOAD_BYTES", 4)
+
+    with pytest.raises(ValueError, match="limite de 1 MB"):
+        carregar_upload_bruto("grande.csv", b"Date,Item\n")

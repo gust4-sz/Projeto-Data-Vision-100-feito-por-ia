@@ -36,7 +36,7 @@ Os gráficos abaixo foram gerados pelo pipeline com os dados de exemplo incluíd
 - Dashboard multipágina com visão geral, análise de vendas, produtos, categorias, vendedores, evolução temporal, Central de Dados, relatórios e ajuda.
 - Filtros, pesquisas e exportações CSV/Excel alinhados à base e ao período selecionados.
 - Importação CSV/Excel com prévia e mapeamento de colunas; arquivos originais (até 50 MB), bases, pendências e duplicatas removidas ficam rastreáveis no SQLite.
-- Gráficos interativos Plotly, com gráficos nativos do Streamlit como alternativa caso Plotly ainda não esteja instalado.
+- Gráficos interativos Plotly; os gráficos do Streamlit servem como alternativa se a biblioteca não estiver disponível.
 - Armazenamento e consulta de vendas no SQLite com chave única por base e venda, histórico de importações e pendências associadas.
 - Insights descrevem resultados calculados e explicitam quando custos, quantidades ou histórico são insuficientes para uma métrica.
 
@@ -54,7 +54,6 @@ O ambiente validado usa Python 3.14.8; as dependências diretas estão fixadas e
 DataVision/
 ├── benchmarks/
 │   ├── __init__.py
-│   ├── data_mapping.py      # mapeamento flexível das colunas importadas
 │   └── benchmark_analysis.py # comparação reproduzível de desempenho
 ├── dashboard/
 │   ├── app.py               # navegação e visão geral
@@ -78,6 +77,7 @@ DataVision/
 │   ├── __init__.py
 │   ├── main.py              # execução integrada do pipeline
 │   ├── data_loader.py       # importação e validação do esquema
+│   ├── data_mapping.py      # mapeamento flexível das colunas importadas
 │   ├── data_cleaner.py      # diagnóstico, limpeza e triagem
 │   ├── sales_analysis.py    # indicadores e agregações comerciais
 │   ├── visualization.py     # gráficos Matplotlib e Seaborn
@@ -132,7 +132,7 @@ Inicie o dashboard interativo com:
 streamlit run dashboard/app.py
 ```
 
-O dashboard abre inicialmente a base `vendas.csv`. Use o carregador na barra lateral para analisar outro arquivo CSV ou XLSX. As linhas inválidas ficam separadas para investigação e podem ser baixadas.
+O dashboard inicia com `vendas.csv`. Na **Visão geral**, o carregador aceita arquivos no esquema DataVision; na **Central de Dados**, importe CSV/XLSX com outras colunas, faça o mapeamento e salve bases separadas no SQLite. Registros inválidos ficam disponíveis para investigação e download.
 
 Também é possível executar módulos individualmente:
 
@@ -164,7 +164,7 @@ Registros com preço ou custo ausente/inválido, quantidade não positiva, produ
 
 O Excel contém as abas `Indicadores`, `Mensal`, `Categorias`, `Produtos`, `Vendedores` e `Vendas`. Os CSVs são exportados em UTF-8 com BOM para facilitar a abertura em planilhas. Textos que poderiam ser interpretados como fórmulas são escapados na cópia exportada; os dados usados pelo pipeline permanecem inalterados.
 
-O banco SQLite usa `id_venda` como chave primária. Importar novamente um lote atualiza os registros existentes em vez de duplicá-los; cada importação também fica registrada na tabela `importacoes`.
+O banco mantém a tabela `vendas` para importações legadas, usando `id_venda` como chave primária e atualização idempotente por lote. O pipeline e as bases importadas pela Central de Dados usam `bases_dados` e `vendas_por_base`, com chave composta por `dataset_id` e `id_venda`; as pendências ficam vinculadas ao conjunto correspondente. A Central de Dados também preserva os bytes do arquivo original no SQLite, enquanto o pipeline local mantém o arquivo de entrada em seu caminho original.
 
 ## Testes
 
@@ -174,7 +174,7 @@ Execute a suíte a partir da pasta do projeto:
 python -m pytest -q
 ```
 
-Os testes cobrem importação CSV com vírgula ou ponto e vírgula, decimal brasileiro e decimal em ponto, UTF-8/CP1252 e XLSX, validação de esquema, limpeza, cálculos comerciais, exportação CSV/Excel, gráficos, renderização, upload CSV/XLSX, combinação dos filtros, estado sem resultados e erros de esquema no dashboard, persistência/consulta SQLite e execução ponta a ponta em diretórios isolados.
+Os testes cobrem importação CSV com vírgula ou ponto e vírgula, decimal brasileiro e decimal em ponto, UTF-8/CP1252 e XLSX, mapeamento flexível e limites de upload, validação de esquema, limpeza, cálculos comerciais, exportação CSV/Excel, gráficos, renderização de todas as páginas, upload CSV/XLSX, combinação dos filtros, estado sem resultados e erros de esquema no dashboard, persistência/consulta SQLite e execução ponta a ponta em diretórios isolados.
 
 O workflow GitHub Actions está na raiz deste repositório e filtra alterações em `DATA VISION/DataVision/`. Ele executa a suíte e o benchmark em Linux e Windows nos eventos de push, pull request e também a cada hora, além de permitir execução manual pela aba Actions.
 
@@ -192,6 +192,7 @@ O script confere se KPIs e agregações são equivalentes antes de medir e apres
 
 - Ampliar cenários para arquivos corrompidos e avaliar desempenho com bases maiores.
 - Adicionar logs estruturados e configuração externa para caminhos e regras.
-- Criar comparações de períodos e indicadores de crescimento.
-- Documentar consultas SQL e disponibilizar filtros adicionais no dashboard.
-- Adicionar screenshots do dashboard em execução e instruções para publicação.
+- Implementar autenticação e autorização antes de disponibilizar a aplicação em rede.
+- Avaliar proteção de dados em repouso, retenção e exclusão de bases importadas.
+- Adicionar política de atualização de dependências e análise automatizada de segurança.
+- Adicionar capturas de tela do dashboard em execução e instruções de publicação.
