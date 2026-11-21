@@ -9,6 +9,8 @@ on:
     paths:
       - "DATA VISION/DataVision/**"
       - ".github/workflows/datavision-tests.yml"
+  schedule:
+    - cron: "0 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -45,3 +47,6 @@ jobs:
 
       - name: Executar testes
         run: python -m pytest -q
+
+      - name: Medir desempenho da análise
+        run: python -m benchmarks.benchmark_analysis --rows 50000 --repeat 3

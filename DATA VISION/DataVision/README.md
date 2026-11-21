@@ -159,7 +159,7 @@ python -m pytest -q
 
 Os testes cobrem importação CSV com vírgula ou ponto e vírgula, decimal brasileiro e decimal em ponto, UTF-8/CP1252 e XLSX, validação de esquema, limpeza, cálculos comerciais, exportação CSV/Excel, gráficos, renderização, upload CSV/XLSX, combinação dos filtros, estado sem resultados e erros de esquema no dashboard, persistência/consulta SQLite e execução ponta a ponta em diretórios isolados.
 
-O workflow GitHub Actions está na raiz deste repositório e filtra alterações em `DATA VISION/DataVision/`. Ele executa a suíte em Linux e Windows nos eventos de push e pull request, além de permitir execução manual pela aba Actions.
+O workflow GitHub Actions está na raiz deste repositório e filtra alterações em `DATA VISION/DataVision/`. Ele executa a suíte e o benchmark em Linux e Windows nos eventos de push, pull request e também a cada hora, além de permitir execução manual pela aba Actions.
 
 ## Benchmark de análise
 
