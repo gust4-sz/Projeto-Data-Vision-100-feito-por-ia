@@ -42,6 +42,10 @@ Os gráficos abaixo foram gerados pelo pipeline com os dados de exemplo incluíd
 
 Os arquivos enviados são limitados a 50 MB e uma cópia original é mantida no SQLite junto à base processada. Esta versão não gera PDF.
 
+## Segurança
+
+O DataVision permanece uma aplicação local de demonstração e não deve ser disponibilizado em rede ou usado com dados empresariais sensíveis antes da implementação de autenticação, autorização, auditoria e políticas de retenção. O diagnóstico e o plano incremental estão em [`docs/architecture.md`](docs/architecture.md) e o modelo de ameaças STRIDE em [`docs/threat_model.md`](docs/threat_model.md).
+
 ## Tecnologias
 
 Python 3, Pandas, NumPy, Matplotlib, Seaborn, OpenPyXL, Streamlit, SQLite e Pytest.
