@@ -1,0 +1,14 @@
+# Ambientes e arquivos temporários do Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Saídas recriadas pelos módulos de processamento e relatórios
+data/processed/*
+!data/processed/.gitkeep
+data/reports/*
+!data/reports/.gitkeep
+database/*.db
+database/*.sqlite3

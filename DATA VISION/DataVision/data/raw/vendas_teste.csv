@@ -1,0 +1,16 @@
+id_venda,data,produto,categoria,quantidade,preco_unitario,custo_unitario,vendedor
+V001,2026-01-05,Notebook,Eletrônicos,2,3500.0,2800.0,Carlos
+V002,2026-01-06,Mouse,Periféricos,5,80.0,45.0,Ana
+V003,2026-01-07,Teclado,Periféricos,3,,90.0,Pedro
+V004,2026-01-08,Monitor,Eletrônicos,2,1200.0,950.0,Juliana
+V005,2026-01-09,Impressora,Escritório,1,900.0,700.0,Lucas
+V006,2026-01-10,,Eletrônicos,1,4200.0,3300.0,Carlos
+V007,2026-01-10,Cadeira Gamer,Móveis,2,950.0,680.0,Fernanda
+V008,2026-01-11,Headset,Periféricos,4,220.0,140.0,Ana
+V009,2026-01-11,Webcam,Periféricos,3,280.0,170.0,
+V010,2026-01-12,Monitor,Eletrônicos,-2,1350.0,1050.0,Lucas
+V011,2026-01-13,Notebook,Eletrônicos,3,3800.0,3000.0,cARLOS
+V012,2026-01-14,Mouse,Periféricos,8,90.0,50.0,Ana
+V013,2026-01-15,SSD 1TB,Hardware,2,450.0,310.0,Pedro
+V014,2026-01-15,Memória RAM,Hardware,4,320.0,220.0,Juliana
+V014,2026-01-15,Memória RAM,Hardware,4,320.0,220.0,Juliana
