@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
 """Dashboard interativo do DataVision para a Nexus Commerce."""
 from pathlib import Path
+import hashlib
 import sys
 
 import streamlit as st
+import pandas as pd
 
 st.set_page_config(
     page_title="DataVision | Nexus Commerce",
@@ -32,9 +34,44 @@ from src.formatting import (  # noqa: E402
 from src.sales_analysis import (  # noqa: E402
     analisar_vendas,
 )
+from dashboard.shared import (  # noqa: E402
+    base_widget_key,
+    exibir_grafico,
+    remover_colunas_indisponiveis,
+)
 
 
 ARQUIVO_PADRAO = PROJETO / "data" / "raw" / "vendas.csv"
+
+
+def configurar_estilo():
+    """Aplica a identidade visual compartilhada pelas páginas do dashboard."""
+    st.markdown(
+        """
+        <style>
+        .stApp { background: #F5F8FA; color: #12304A; }
+        .block-container { padding-top: 1.5rem; }
+        section[data-testid="stSidebar"] {
+            background: #FFFFFF;
+            border-right: 1px solid #E2EAF0;
+        }
+        [data-testid="stMetric"] {
+            background: #FFFFFF; border: 1px solid #E2EAF0;
+            padding: 1rem; border-radius: 12px;
+        }
+        [data-testid="stMetricValue"] { color: #12304A; font-weight: 700; }
+        button[kind="primary"] {
+            background: #1769E0;
+            border-color: #1769E0;
+        }
+        h1, h2, h3 { color: #12304A; }
+        @media (max-width: 720px) {
+            .block-container { padding: 1rem 0.75rem; }
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
@@ -62,15 +99,18 @@ def obter_periodo(selecao, data_minima, data_maxima):
     return selecao, selecao
 
 
-def gerar_csv_download(dados):
+def gerar_csv_download(dados, custo_disponivel=True, quantidade_disponivel=True):
     """Cria CSV UTF-8 protegido contra texto interpretado como fórmula."""
-    dados_exportados = proteger_dados_para_planilha(dados)
+    disponiveis = remover_colunas_indisponiveis(
+        dados, custo_disponivel, quantidade_disponivel
+    )
+    dados_exportados = proteger_dados_para_planilha(disponiveis)
     return dados_exportados.to_csv(index=False).encode("utf-8-sig")
 
 
 @st.cache_data(show_spinner="Preparando relatório Excel...", max_entries=8)
-def gerar_excel_cache(dados):
-    return gerar_excel_em_memoria(dados)
+def gerar_excel_cache(dados, custo_disponivel=True, quantidade_disponivel=True):
+    return gerar_excel_em_memoria(dados, custo_disponivel, quantidade_disponivel)
 
 
 def aplicar_filtros(dados, periodo, produtos, categorias, vendedores):
@@ -84,23 +124,8 @@ def aplicar_filtros(dados, periodo, produtos, categorias, vendedores):
 
 
 def main():
-    st.markdown(
-        """
-        <style>
-        .stApp { background: #F5F8FA; color: #12304A; }
-        .block-container { padding-top: 1.5rem; }
-        [data-testid="stMetric"] {
-            background: #FFFFFF; border: 1px solid #E2EAF0;
-            padding: 1rem; border-radius: 12px;
-        }
-        h1, h2, h3 { color: #12304A; }
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
-
     st.title("DataVision")
-    st.caption("Inteligência comercial · Nexus Commerce")
+    st.caption("Business Intelligence & Analytics · Nexus Commerce")
     st.markdown("Acompanhe faturamento, custos, lucro e desempenho das vendas.")
 
     st.sidebar.header("Dados e filtros")
@@ -109,7 +134,14 @@ def main():
         type=("csv", "xlsx"),
         help="O arquivo precisa conter as colunas de vendas do DataVision.",
     )
-    if arquivo_enviado is None:
+    base_importada = arquivo_enviado is None and "dv_dados_validos" in st.session_state
+    if base_importada:
+        dados = st.session_state["dv_dados_validos"]
+        pendencias = st.session_state.get("dv_pendencias", pd.DataFrame())
+        total_original = st.session_state.get("dv_total_original", len(dados))
+        nome = st.session_state.get("dv_nome_base", "Base importada")
+        st.sidebar.caption(f"Usando base ativa: {nome}")
+    elif arquivo_enviado is None:
         arquivo = ARQUIVO_PADRAO if ARQUIVO_PADRAO.is_file() else ARQUIVO_TESTE
         nome = arquivo.name
         conteudo = arquivo.read_bytes()
@@ -118,11 +150,19 @@ def main():
         nome = arquivo_enviado.name
         conteudo = arquivo_enviado.getvalue()
 
-    try:
-        dados, pendencias, total_original = carregar_e_limpar(nome, conteudo)
-    except Exception as erro:
-        st.error(f"Não foi possível carregar os dados: {erro}")
-        st.stop()
+    if not base_importada:
+        try:
+            dados, pendencias, total_original = carregar_e_limpar(nome, conteudo)
+            st.session_state["dv_dados_validos"] = dados
+            st.session_state["dv_pendencias"] = pendencias
+            st.session_state["dv_total_original"] = total_original
+            st.session_state["dv_custo_disponivel"] = True
+            st.session_state["dv_quantidade_disponivel"] = True
+            st.session_state["dv_nome_base"] = nome
+            st.session_state["dv_dataset_id"] = hashlib.sha256(conteudo).hexdigest()[:16]
+        except Exception as erro:
+            st.error(f"Não foi possível carregar os dados: {erro}")
+            st.stop()
 
     if dados.empty:
         st.warning("Nenhum registro válido para análise. Consulte as pendências abaixo.")
@@ -143,18 +183,22 @@ def main():
         value=(data_minima, data_maxima),
         min_value=data_minima,
         max_value=data_maxima,
+        key=base_widget_key("overview_periodo"),
     )
     produtos_disponiveis = sorted(dados["produto"].dropna().unique().tolist())
     categorias_disponiveis = sorted(dados["categoria"].dropna().unique().tolist())
     vendedores_disponiveis = sorted(dados["vendedor"].dropna().unique().tolist())
     produtos = st.sidebar.multiselect(
-        "Produtos", produtos_disponiveis, default=produtos_disponiveis
+        "Produtos", produtos_disponiveis, default=produtos_disponiveis,
+        key=base_widget_key("overview_produtos"),
     )
     categorias = st.sidebar.multiselect(
-        "Categorias", categorias_disponiveis, default=categorias_disponiveis
+        "Categorias", categorias_disponiveis, default=categorias_disponiveis,
+        key=base_widget_key("overview_categorias"),
     )
     vendedores = st.sidebar.multiselect(
-        "Vendedores", vendedores_disponiveis, default=vendedores_disponiveis
+        "Vendedores", vendedores_disponiveis, default=vendedores_disponiveis,
+        key=base_widget_key("overview_vendedores"),
     )
 
     filtrados = aplicar_filtros(dados, periodo, produtos, categorias, vendedores)
@@ -169,64 +213,137 @@ def main():
         f"{len(pendencias)} registro(s) separado(s) para investigação"
     )
     kpis = st.columns(4)
-    kpis[0].metric("Faturamento", formatar_moeda_br(indicadores["faturamento_total"]))
-    kpis[1].metric("Custos", formatar_moeda_br(indicadores["custo_total"]))
-    kpis[2].metric("Lucro bruto", formatar_moeda_br(indicadores["lucro_bruto"]))
-    margem = indicadores["margem_lucro_pct"]
-    margem_formatada = formatar_percentual_br(margem)
-    kpis[3].metric("Margem", margem_formatada)
+    kpis[0].metric(
+        "Faturamento",
+        formatar_moeda_br(indicadores["faturamento_total"]),
+        help="Soma do valor gerado pelas vendas que atendem aos filtros selecionados.",
+    )
+    custo_disponivel = st.session_state.get("dv_custo_disponivel", True)
+    quantidade_disponivel = st.session_state.get("dv_quantidade_disponivel", True)
+    if custo_disponivel:
+        kpis[1].metric(
+            "Custos",
+            formatar_moeda_br(indicadores["custo_total"]),
+            help="Quantidade vendida multiplicada pelo custo unitário.",
+        )
+        kpis[2].metric(
+            "Lucro bruto",
+            formatar_moeda_br(indicadores["lucro_bruto"]),
+            help="Faturamento menos custos dos produtos vendidos.",
+        )
+        margem = indicadores["margem_lucro_pct"]
+        kpis[3].metric(
+            "Margem",
+            formatar_percentual_br(margem),
+            help="Lucro bruto dividido pelo faturamento, em percentual.",
+        )
+    else:
+        kpis[1].metric("Custos", "Indisponível", help="A base não possui uma coluna de custo.")
+        kpis[2].metric("Lucro bruto", "Indisponível", help="O lucro depende dos custos.")
+        kpis[3].metric("Margem", "Indisponível", help="A margem depende dos custos.")
     kpis_volume = st.columns(3)
-    kpis_volume[0].metric("Ticket médio", formatar_moeda_br(indicadores["ticket_medio"]))
-    kpis_volume[1].metric("Vendas", formatar_inteiro_br(indicadores["quantidade_vendas"]))
-    kpis_volume[2].metric("Unidades", formatar_inteiro_br(indicadores["unidades_vendidas"]))
+    kpis_volume[0].metric(
+        "Ticket médio",
+        formatar_moeda_br(indicadores["ticket_medio"]),
+        help="Faturamento dividido pela quantidade de vendas únicas.",
+    )
+    kpis_volume[1].metric(
+        "Vendas",
+        formatar_inteiro_br(indicadores["quantidade_vendas"]),
+        help="Quantidade de identificadores de venda únicos após os filtros.",
+    )
+    kpis_volume[2].metric(
+        "Unidades" if quantidade_disponivel else "Unidades",
+        formatar_inteiro_br(indicadores["unidades_vendidas"])
+        if quantidade_disponivel else "Indisponível",
+        help=None if quantidade_disponivel else "A base informa faturamento, mas não informa quantidades.",
+    )
     destaques = st.columns(3)
-    destaques[0].metric("Produto mais vendido", indicadores["produto_mais_vendido"])
-    destaques[1].metric("Categoria mais rentável", indicadores["categoria_mais_rentavel"])
-    destaques[2].metric("Melhor vendedor", indicadores["melhor_vendedor"])
+    if quantidade_disponivel:
+        destaques[0].metric("Produto mais vendido", indicadores["produto_mais_vendido"])
+    else:
+        maior_faturamento = analise["produtos"].sort_values(
+            "faturamento", ascending=False
+        ).iloc[0]["produto"]
+        destaques[0].metric("Maior faturamento por produto", maior_faturamento)
+    if custo_disponivel:
+        destaques[1].metric("Categoria mais rentável", indicadores["categoria_mais_rentavel"])
+    else:
+        destaques[1].metric("Categoria mais rentável", "Indisponível")
+    destaques[2].metric("Maior faturamento por vendedor", indicadores["melhor_vendedor"])
 
     if not pendencias.empty:
         with st.expander(f"Registros para investigação ({len(pendencias)})"):
             st.dataframe(pendencias, width="stretch", hide_index=True)
 
-    mensal = analise["mensal"].set_index("mes")
-    categoria = analise["categorias"].set_index("categoria")
-    produto = analise["produtos"].head(10).sort_values(
-        "unidades_vendidas"
-    ).set_index("produto")
-    vendedor = analise["vendedores"].set_index("vendedor")
-    diario = analise["vendas"]
-    diario = diario.groupby(diario["data"].dt.date)["faturamento"].sum().to_frame()
-    diario.index.name = "data"
+    mensal = analise["mensal"]
+    categoria = analise["categorias"]
+    coluna_ranking = "unidades_vendidas" if quantidade_disponivel else "faturamento"
+    produto = analise["produtos"].sort_values(
+        coluna_ranking, ascending=False
+    ).head(10).sort_values(coluna_ranking)
+    vendedor = analise["vendedores"]
+    diario = analise["vendas"].groupby(
+        analise["vendas"]["data"].dt.date, as_index=False
+    )["faturamento"].sum()
+    diario = diario.rename(columns={"data": "dia"})
+
+    produto_top = indicadores["produto_mais_vendido"]
+    categoria_top = analise["categorias"].sort_values(
+        "faturamento", ascending=False
+    ).iloc[0]
+    receita_total = indicadores["faturamento_total"]
+    participacao = (
+        float(categoria_top["faturamento"]) / receita_total * 100
+        if receita_total else None
+    )
+    st.subheader("Insights do DataVision")
+    descricao_produto = "mais vendido" if quantidade_disponivel else "com maior faturamento"
+    st.write(f"O produto {descricao_produto} no período filtrado foi **{produto_top}**.")
+    if participacao is not None:
+        st.write(
+            f"A categoria **{categoria_top['categoria']}** representa "
+            f"{participacao:.1f}% do faturamento filtrado."
+        )
+    if not custo_disponivel:
+        st.info("Insights de lucro e margem indisponíveis: a base ativa não informa custos.")
 
     coluna_esquerda, coluna_direita = st.columns(2)
     with coluna_esquerda:
-        st.subheader("Faturamento mensal")
-        st.line_chart(mensal[["faturamento"]], height=300)
+        exibir_grafico(mensal, "mes", "faturamento", "Faturamento mensal", "line")
     with coluna_direita:
-        st.subheader("Faturamento e custos")
-        st.bar_chart(mensal[["faturamento", "custo_total"]], height=300)
+        colunas_mensais = ["faturamento", "custo_total"] if custo_disponivel else ["faturamento"]
+        titulo_mensal = "Faturamento e custos" if custo_disponivel else "Faturamento mensal"
+        exibir_grafico(mensal, "mes", colunas_mensais, titulo_mensal)
 
     coluna_esquerda, coluna_direita = st.columns(2)
     with coluna_esquerda:
-        st.subheader("Lucro por categoria")
-        st.bar_chart(categoria[["lucro_bruto"]], height=300)
+        coluna_categoria = "lucro_bruto" if custo_disponivel else "faturamento"
+        exibir_grafico(
+            categoria,
+            "categoria",
+            coluna_categoria,
+            "Lucro por categoria" if custo_disponivel else "Faturamento por categoria",
+        )
     with coluna_direita:
-        st.subheader("Produtos mais vendidos")
-        st.bar_chart(produto[["unidades_vendidas"]], height=300)
+        exibir_grafico(
+            produto,
+            "produto",
+            coluna_ranking,
+            "Produtos mais vendidos" if quantidade_disponivel else "Faturamento por produto",
+        )
 
     coluna_esquerda, coluna_direita = st.columns(2)
     with coluna_esquerda:
-        st.subheader("Faturamento por vendedor")
-        st.bar_chart(vendedor[["faturamento"]], height=300)
+        exibir_grafico(vendedor, "vendedor", "faturamento", "Faturamento por vendedor")
     with coluna_direita:
-        st.subheader("Evolução diária")
-        st.line_chart(diario, height=300)
+        exibir_grafico(diario, "dia", "faturamento", "Evolução diária", "line")
 
     st.subheader("Vendas filtradas")
     st.dataframe(filtrados, width="stretch", hide_index=True)
 
-    csv_vendas = gerar_csv_download(filtrados)
-    excel = gerar_excel_cache(filtrados)
+    csv_vendas = gerar_csv_download(filtrados, custo_disponivel, quantidade_disponivel)
+    excel = gerar_excel_cache(filtrados, custo_disponivel, quantidade_disponivel)
     botoes = st.columns(3)
     botoes[0].download_button(
         "Baixar vendas CSV", csv_vendas, "vendas_filtradas.csv", mime="text/csv"
@@ -244,5 +361,29 @@ def main():
         )
 
 
+def executar_plataforma():
+    """Configura a navegação multipágina do DataVision."""
+    paginas = st.navigation(
+        {
+            "Análises": [
+                st.Page(main, title="Visão geral", icon="📊", default=True),
+                st.Page("pages/vendas.py", title="Análise de Vendas", icon="🧾"),
+                st.Page("pages/produtos.py", title="Produtos e Categorias", icon="📦"),
+                st.Page("pages/comercial.py", title="Desempenho Comercial", icon="👥"),
+                st.Page("pages/temporal.py", title="Análise Temporal", icon="📈"),
+            ],
+            "Gestão": [
+                st.Page("pages/dados.py", title="Central de Dados", icon="🗂️"),
+                st.Page("pages/relatorios.py", title="Relatórios", icon="📄"),
+            ],
+            "Ajuda": [
+                st.Page("pages/ajuda.py", title="Central de Ajuda", icon="❔"),
+            ],
+        }
+    )
+    configurar_estilo()
+    paginas.run()
+
+
 if __name__ == "__main__":
-    main()
+    executar_plataforma()

@@ -2,7 +2,9 @@
 """Persistência e consultas de vendas em SQLite."""
 from pathlib import Path
 from contextlib import contextmanager
+import json
 import sqlite3
+from uuid import uuid4
 
 import pandas as pd
 
@@ -47,9 +49,48 @@ CREATE TABLE IF NOT EXISTS importacoes (
     importado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS bases_dados (
+    dataset_id TEXT PRIMARY KEY,
+    nome TEXT NOT NULL,
+    custo_disponivel INTEGER NOT NULL CHECK (custo_disponivel IN (0, 1)),
+    quantidade_disponivel INTEGER NOT NULL DEFAULT 1 CHECK (quantidade_disponivel IN (0, 1)),
+    duplicatas_removidas INTEGER NOT NULL DEFAULT 0 CHECK (duplicatas_removidas >= 0),
+    registros_recebidos INTEGER NOT NULL CHECK (registros_recebidos >= 0),
+    criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS vendas_por_base (
+    dataset_id TEXT NOT NULL REFERENCES bases_dados(dataset_id) ON DELETE CASCADE,
+    id_venda TEXT NOT NULL,
+    data TEXT NOT NULL,
+    produto TEXT NOT NULL,
+    categoria TEXT NOT NULL,
+    quantidade REAL NOT NULL CHECK (quantidade > 0),
+    preco_unitario REAL NOT NULL CHECK (preco_unitario >= 0),
+    custo_unitario REAL NOT NULL CHECK (custo_unitario >= 0),
+    vendedor TEXT NOT NULL,
+    faturamento REAL NOT NULL,
+    custo_total REAL NOT NULL,
+    lucro_bruto REAL NOT NULL,
+    PRIMARY KEY (dataset_id, id_venda)
+);
+
+CREATE TABLE IF NOT EXISTS pendencias_por_base (
+    dataset_id TEXT NOT NULL REFERENCES bases_dados(dataset_id) ON DELETE CASCADE,
+    linha INTEGER NOT NULL,
+    dados_json TEXT NOT NULL,
+    PRIMARY KEY (dataset_id, linha)
+);
+
+CREATE TABLE IF NOT EXISTS arquivos_originais (
+    dataset_id TEXT PRIMARY KEY REFERENCES bases_dados(dataset_id) ON DELETE CASCADE,
+    conteudo BLOB NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_vendas_data ON vendas(data);
 CREATE INDEX IF NOT EXISTS idx_vendas_categoria ON vendas(categoria);
 CREATE INDEX IF NOT EXISTS idx_vendas_vendedor ON vendas(vendedor);
+CREATE INDEX IF NOT EXISTS idx_vendas_base_data ON vendas_por_base(dataset_id, data);
 """
 
 
@@ -59,6 +100,7 @@ def conectar(caminho=CAMINHO_BANCO):
     caminho = Path(caminho)
     caminho.parent.mkdir(parents=True, exist_ok=True)
     conexao = sqlite3.connect(caminho, timeout=30)
+    conexao.execute("PRAGMA foreign_keys = ON")
     try:
         yield conexao
         conexao.commit()
@@ -73,6 +115,19 @@ def inicializar_banco(caminho=CAMINHO_BANCO):
     """Cria as tabelas e índices sem apagar dados existentes."""
     with conectar(caminho) as conexao:
         conexao.executescript(ESQUEMA)
+        colunas_bases = {
+            linha[1] for linha in conexao.execute("PRAGMA table_info(bases_dados)")
+        }
+        if "quantidade_disponivel" not in colunas_bases:
+            conexao.execute(
+                "ALTER TABLE bases_dados ADD COLUMN quantidade_disponivel "
+                "INTEGER NOT NULL DEFAULT 1 CHECK (quantidade_disponivel IN (0, 1))"
+            )
+        if "duplicatas_removidas" not in colunas_bases:
+            conexao.execute(
+                "ALTER TABLE bases_dados ADD COLUMN duplicatas_removidas "
+                "INTEGER NOT NULL DEFAULT 0 CHECK (duplicatas_removidas >= 0)"
+            )
 
 
 def salvar_vendas(df, origem="DataFrame", caminho=CAMINHO_BANCO):
@@ -94,7 +149,8 @@ def salvar_vendas(df, origem="DataFrame", caminho=CAMINHO_BANCO):
         raise ValueError("O lote contém IDs repetidos; investigue antes de salvar no banco.")
 
     vendas = vendas.copy()
-    vendas["data"] = vendas["data"].dt.strftime("%Y-%m-%d")
+    if not vendas.empty:
+        vendas["data"] = vendas["data"].dt.strftime("%Y-%m-%d")
     registros = list(vendas.loc[:, COLUNAS_BANCO].itertuples(index=False, name=None))
     inicializar_banco(caminho)
 
@@ -164,6 +220,122 @@ def consultar_importacoes(caminho=CAMINHO_BANCO):
             "FROM importacoes ORDER BY id DESC",
             conexao,
         )
+
+
+def salvar_base(
+    df,
+    nome,
+    registros_recebidos=None,
+    custo_disponivel=True,
+    quantidade_disponivel=True,
+    duplicatas_removidas=0,
+    pendencias=None,
+    arquivo_original=None,
+    caminho=CAMINHO_BANCO,
+):
+    """Armazena uma base isolada, suas vendas válidas e pendências de origem."""
+    vendas = pd.DataFrame(columns=COLUNAS_BANCO) if df.empty else preparar_vendas(df)
+    vendas["id_venda"] = vendas["id_venda"].astype("string").str.strip().str.upper()
+    if vendas["id_venda"].duplicated().any():
+        raise ValueError("A base contém identificadores repetidos após a validação.")
+    vendas = vendas.copy()
+    if not vendas.empty:
+        vendas["data"] = vendas["data"].dt.strftime("%Y-%m-%d")
+    dataset_id = str(uuid4())
+    recebidos = len(vendas) if registros_recebidos is None else int(registros_recebidos)
+    inicializar_banco(caminho)
+
+    with conectar(caminho) as conexao:
+        conexao.execute(
+            "INSERT INTO bases_dados "
+            "(dataset_id, nome, custo_disponivel, quantidade_disponivel, "
+            "duplicatas_removidas, registros_recebidos) VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                dataset_id,
+                str(nome),
+                int(bool(custo_disponivel)),
+                int(bool(quantidade_disponivel)),
+                int(duplicatas_removidas),
+                recebidos,
+            ),
+        )
+        colunas = ("dataset_id", *COLUNAS_BANCO)
+        comandos = ", ".join("?" for _ in colunas)
+        valores = [(dataset_id, *linha) for linha in vendas.loc[:, COLUNAS_BANCO].itertuples(index=False, name=None)]
+        conexao.executemany(
+            f"INSERT INTO vendas_por_base ({', '.join(colunas)}) VALUES ({comandos})",
+            valores,
+        )
+        if pendencias is not None and not pendencias.empty:
+            pendencias_json = pendencias.to_json(orient="records", date_format="iso", force_ascii=False)
+            for indice, registro in enumerate(json.loads(pendencias_json)):
+                conexao.execute(
+                    "INSERT INTO pendencias_por_base (dataset_id, linha, dados_json) VALUES (?, ?, ?)",
+                    (dataset_id, indice, json.dumps(registro, ensure_ascii=False)),
+                )
+        if arquivo_original is not None:
+            conexao.execute(
+                "INSERT INTO arquivos_originais (dataset_id, conteudo) VALUES (?, ?)",
+                (dataset_id, sqlite3.Binary(arquivo_original)),
+            )
+    return dataset_id
+
+
+def consultar_bases(caminho=CAMINHO_BANCO):
+    """Lista as bases disponíveis, da mais recente para a mais antiga."""
+    inicializar_banco(caminho)
+    with conectar(caminho) as conexao:
+        return pd.read_sql_query(
+            """
+            SELECT b.dataset_id, b.nome, b.custo_disponivel, b.quantidade_disponivel,
+                   b.duplicatas_removidas, b.registros_recebidos,
+                   b.criado_em, COUNT(v.id_venda) AS registros_validos
+            FROM bases_dados AS b
+            LEFT JOIN vendas_por_base AS v USING (dataset_id)
+            GROUP BY b.dataset_id
+            ORDER BY b.criado_em DESC, b.rowid DESC
+            """,
+            conexao,
+        )
+
+
+def consultar_base(dataset_id, caminho=CAMINHO_BANCO):
+    """Carrega as vendas de uma base sem misturar IDs de outros arquivos."""
+    inicializar_banco(caminho)
+    with conectar(caminho) as conexao:
+        return pd.read_sql_query(
+            """
+            SELECT id_venda, data, produto, categoria, quantidade, preco_unitario,
+                   custo_unitario, vendedor, faturamento, custo_total, lucro_bruto
+            FROM vendas_por_base WHERE dataset_id = ? ORDER BY data, id_venda
+            """,
+            conexao,
+            params=(str(dataset_id),),
+        )
+
+
+def consultar_pendencias_base(dataset_id, caminho=CAMINHO_BANCO):
+    """Recupera registros de investigação preservados com uma base importada."""
+    inicializar_banco(caminho)
+    with conectar(caminho) as conexao:
+        linhas = conexao.execute(
+            "SELECT dados_json FROM pendencias_por_base WHERE dataset_id = ? ORDER BY linha",
+            (str(dataset_id),),
+        ).fetchall()
+    if not linhas:
+        return pd.DataFrame()
+    return pd.DataFrame([json.loads(linha[0]) for linha in linhas])
+
+
+def consultar_arquivo_original(dataset_id, caminho=CAMINHO_BANCO):
+    """Retorna os bytes originais associados à base, quando foram armazenados."""
+    inicializar_banco(caminho)
+    with conectar(caminho) as conexao:
+        resultado = conexao.execute(
+            "SELECT conteudo FROM arquivos_originais WHERE dataset_id = ?",
+            (str(dataset_id),),
+        ).fetchone()
+    return bytes(resultado[0]) if resultado else None
 
 
 if __name__ == "__main__":

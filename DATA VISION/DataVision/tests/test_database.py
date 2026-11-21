@@ -5,9 +5,14 @@ import pytest
 
 from src.database import (
     conectar,
+    consultar_base,
+    consultar_arquivo_original,
+    consultar_bases,
     consultar_importacoes,
+    consultar_pendencias_base,
     consultar_vendas,
     inicializar_banco,
+    salvar_base,
     salvar_vendas,
 )
 
@@ -62,3 +67,28 @@ def test_falha_no_lote_faz_rollback_de_vendas_e_historico(vendas_validas, tmp_pa
 
     assert consultar_vendas(caminho=banco).empty
     assert consultar_importacoes(caminho=banco).empty
+
+
+def test_bases_isolam_ids_repetidos_e_preservam_pendencias(vendas_validas, tmp_path):
+    banco = tmp_path / "bases.db"
+    pendencias = pd.DataFrame(
+        [{"id_venda": "V102", "motivo_investigacao": "quantidade negativa"}]
+    )
+    primeira = salvar_base(
+        vendas_validas,
+        "primeira.csv",
+        registros_recebidos=3,
+        pendencias=pendencias,
+        arquivo_original=b"conteudo-original",
+        caminho=banco,
+    )
+    vendas_segunda = vendas_validas.copy()
+    vendas_segunda.loc[0, "produto"] = "Produto diferente"
+    segunda = salvar_base(vendas_segunda, "segunda.csv", caminho=banco)
+
+    assert primeira != segunda
+    assert consultar_base(primeira, banco)["produto"].iloc[0] == "Notebook"
+    assert consultar_base(segunda, banco)["produto"].iloc[0] == "Produto diferente"
+    assert consultar_pendencias_base(primeira, banco).loc[0, "motivo_investigacao"] == "quantidade negativa"
+    assert consultar_arquivo_original(primeira, banco) == b"conteudo-original"
+    assert len(consultar_bases(banco)) == 2

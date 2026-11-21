@@ -12,7 +12,33 @@ def test_dashboard_renderiza_metricas_e_graficos():
 
     assert len(app.exception) == 0
     assert len(app.metric) == 10
-    assert len(app.get("vega_lite_chart")) == 6
+    assert len(app.get("plotly_chart")) == 6
+
+
+def test_dashboard_navega_para_central_de_ajuda():
+    caminho_app = Path(__file__).resolve().parents[1] / "dashboard" / "app.py"
+    app = AppTest.from_file(str(caminho_app)).run(timeout=30)
+    app.switch_page("pages/ajuda.py").run(timeout=30)
+
+    assert len(app.exception) == 0
+    assert [titulo.value for titulo in app.title] == ["Central de Ajuda"]
+    assert any("Como começar" in subtitulo.value for subtitulo in app.subheader)
+
+
+def test_dashboard_paginas_analiticas_renderizam():
+    caminho_app = Path(__file__).resolve().parents[1] / "dashboard" / "app.py"
+    paginas = [
+        "pages/vendas.py",
+        "pages/produtos.py",
+        "pages/comercial.py",
+        "pages/temporal.py",
+        "pages/dados.py",
+        "pages/relatorios.py",
+    ]
+    for pagina in paginas:
+        app = AppTest.from_file(str(caminho_app)).run(timeout=30)
+        app.switch_page(pagina).run(timeout=30)
+        assert len(app.exception) == 0, pagina
 
 
 def test_dashboard_recebe_csv(vendas_validas):

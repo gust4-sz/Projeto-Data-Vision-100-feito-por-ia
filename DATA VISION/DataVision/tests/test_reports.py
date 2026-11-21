@@ -30,6 +30,22 @@ def test_excel_em_memoria_e_aberto_por_openpyxl(vendas_validas):
     assert "Indicadores" in workbook.sheetnames
 
 
+def test_excel_oculta_metricas_de_campos_que_a_base_nao_informa(vendas_validas):
+    conteudo = gerar_excel_em_memoria(
+        vendas_validas, custo_disponivel=False, quantidade_disponivel=False
+    )
+    workbook = load_workbook(BytesIO(conteudo), read_only=True)
+    colunas_vendas = [celula.value for celula in workbook["Vendas"][1]]
+
+    indicadores = [linha[0].value for linha in workbook["Indicadores"].iter_rows(min_row=2)]
+    assert "custo_total" not in indicadores
+    assert "unidades_vendidas" not in indicadores
+    assert "categoria_mais_rentavel" not in indicadores
+    assert "produto_mais_vendido" not in indicadores
+    assert "quantidade" not in colunas_vendas
+    assert "custo_unitario" not in colunas_vendas
+
+
 def test_exportacao_escapa_texto_que_poderia_ser_formula(vendas_validas, tmp_path):
     vendas_validas.loc[0, "produto"] = "=1+1"
     arquivos = gerar_relatorio(vendas_validas, tmp_path)

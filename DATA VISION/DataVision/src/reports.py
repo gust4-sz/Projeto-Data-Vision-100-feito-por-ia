@@ -60,9 +60,9 @@ def _formatar_planilha(planilha):
                 valor.number_format = '0.00"%"'
 
 
-def _abas_relatorio(analise):
+def _abas_relatorio(analise, custo_disponivel=True, quantidade_disponivel=True):
     indicadores = _tabela_indicadores(analise["indicadores"])
-    return {
+    abas = {
         "Indicadores": indicadores,
         "Mensal": analise["mensal"],
         "Categorias": analise["categorias"],
@@ -70,6 +70,27 @@ def _abas_relatorio(analise):
         "Vendedores": analise["vendedores"],
         "Vendas": analise["vendas"],
     }
+    indicadores_indisponiveis = set()
+    if not custo_disponivel:
+        indicadores_indisponiveis.update(
+            {"custo_total", "lucro_bruto", "margem_lucro_pct", "categoria_mais_rentavel"}
+        )
+        colunas_financeiras = {"custo_total", "lucro_bruto", "margem_lucro_pct"}
+        for nome in ("Mensal", "Categorias", "Produtos", "Vendedores", "Vendas"):
+            abas[nome] = abas[nome].drop(
+                columns=[coluna for coluna in colunas_financeiras | {"custo_unitario"} if coluna in abas[nome]]
+            )
+    if not quantidade_disponivel:
+        indicadores_indisponiveis.update({"unidades_vendidas", "produto_mais_vendido"})
+        for nome in ("Mensal", "Categorias", "Produtos", "Vendedores", "Vendas"):
+            abas[nome] = abas[nome].drop(
+                columns=[coluna for coluna in ("unidades_vendidas", "quantidade", "preco_unitario") if coluna in abas[nome]]
+            )
+    if indicadores_indisponiveis:
+        abas["Indicadores"] = abas["Indicadores"].loc[
+            ~abas["Indicadores"]["indicador"].isin(indicadores_indisponiveis)
+        ]
+    return abas
 
 
 def _excel_em_memoria(abas):
@@ -84,9 +105,11 @@ def _excel_em_memoria(abas):
     return arquivo.getvalue()
 
 
-def gerar_excel_em_memoria(df):
+def gerar_excel_em_memoria(df, custo_disponivel=True, quantidade_disponivel=True):
     """Retorna o relatório Excel como bytes, sem criar arquivos no disco."""
-    return _excel_em_memoria(_abas_relatorio(analisar_vendas(df)))
+    return _excel_em_memoria(
+        _abas_relatorio(analisar_vendas(df), custo_disponivel, quantidade_disponivel)
+    )
 
 
 def gerar_relatorio(df, diretorio_saida=DIRETORIO_RELATORIOS):

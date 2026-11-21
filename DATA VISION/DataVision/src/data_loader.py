@@ -128,6 +128,30 @@ def carregar_upload(nome_arquivo, conteudo):
     return _carregar_upload(nome_arquivo, conteudo)
 
 
+def carregar_upload_bruto(nome_arquivo, conteudo):
+    """Lê CSV/XLSX sem exigir esquema fixo, para permitir mapeamento de colunas."""
+    extensao = Path(nome_arquivo).suffix.lower()
+    if extensao not in EXTENSOES_ACEITAS:
+        aceitas = ", ".join(sorted(EXTENSOES_ACEITAS))
+        raise ValueError(
+            f"Formato não suportado: {extensao or '(sem extensão)'}. Use {aceitas}."
+        )
+
+    dados = (
+        _ler_csv(conteudo)
+        if extensao == ".csv"
+        else pd.read_excel(BytesIO(conteudo), engine="openpyxl")
+    )
+    dados.columns = [str(coluna).strip() for coluna in dados.columns]
+    if dados.empty or len(dados.columns) == 0:
+        raise ValueError("O arquivo não contém registros para importar.")
+    if any(not coluna for coluna in dados.columns):
+        raise ValueError("O arquivo contém coluna sem nome.")
+    if dados.columns.duplicated().any():
+        raise ValueError("O arquivo contém nomes de colunas repetidos.")
+    return dados
+
+
 def carregar_dados(caminho=ARQUIVO):
     """Carrega CSV UTF-8/Windows ou planilha XLSX e valida o esquema."""
     caminho = Path(caminho)

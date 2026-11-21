@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from src.data_loader import carregar_dados
+from src.data_loader import carregar_dados, carregar_upload_bruto
 
 
 def test_carrega_csv_e_xlsx(vendas_validas, tmp_path):
@@ -79,3 +79,17 @@ def test_excel_sem_colunas_obrigatorias_gera_erro(tmp_path):
 
     with pytest.raises(ValueError, match="Colunas obrigatórias ausentes"):
         carregar_dados(arquivo)
+
+
+def test_carrega_upload_bruto_sem_esquema_fixo():
+    conteudo = b"Date,Item,Revenue\n2026-01-01,Notebook,120.50\n"
+
+    dados = carregar_upload_bruto("vendas_customizadas.csv", conteudo)
+
+    assert dados.columns.tolist() == ["Date", "Item", "Revenue"]
+    assert dados.loc[0, "Revenue"] == 120.5
+
+
+def test_upload_bruto_rejeita_arquivo_vazio():
+    with pytest.raises(ValueError, match="não contém registros"):
+        carregar_upload_bruto("vazio.csv", b"Date,Item\n")

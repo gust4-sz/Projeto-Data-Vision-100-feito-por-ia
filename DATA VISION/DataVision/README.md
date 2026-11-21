@@ -1,6 +1,6 @@
 # DataVision
 
-**DataVision** é um projeto de análise de vendas da empresa fictícia **Nexus Commerce**. O sistema importa CSV e Excel, identifica inconsistências, prepara os dados, calcula indicadores comerciais, gera gráficos e relatórios e armazena vendas em SQLite.
+**DataVision** é uma plataforma local de Business Intelligence para a empresa demonstrativa **Nexus Commerce**. Ela permite importar bases CSV e Excel, mapear colunas sem programar, investigar problemas de qualidade, explorar indicadores e exportar relatórios interativos.
 
 ## Prévia
 
@@ -27,13 +27,20 @@ Os gráficos abaixo foram gerados pelo pipeline com os dados de exemplo incluíd
 - Importação de arquivos CSV e XLSX com validação das colunas obrigatórias; CSVs detectam o separador, aceitam UTF-8/CP1252 e inferem decimal/milhar nas colunas numéricas.
 - Diagnóstico de ausências, duplicatas completas, IDs repetidos e quantidades negativas.
 - Padronização de textos, conversão de datas e valores numéricos e preservação dos arquivos brutos.
+- Sugestão e confirmação de mapeamento de colunas com suporte a números monetários brasileiros e internacionais.
 - Separação de registros inválidos com o motivo para investigação.
 - Cálculo de faturamento, custos, lucro bruto, margem, ticket médio, vendas e unidades.
 - Identificação de produto mais vendido, categoria mais rentável e melhor vendedor.
 - Gráficos de faturamento mensal, lucro por categoria, produtos, vendedores, evolução diária e comparação entre faturamento e custos.
 - Exportação de dados e indicadores para CSV e geração de relatório Excel com abas temáticas.
-- Dashboard Streamlit com filtros por período, produto, categoria e vendedor, além de upload e downloads.
-- Armazenamento e consulta de vendas no SQLite com chave única por venda e histórico de importações.
+- Dashboard multipágina com visão geral, análise de vendas, produtos, categorias, vendedores, evolução temporal, Central de Dados, relatórios e ajuda.
+- Filtros, pesquisas e exportações CSV/Excel alinhados à base e ao período selecionados.
+- Importação CSV/Excel com prévia e mapeamento de colunas; arquivos originais (até 50 MB), bases, pendências e duplicatas removidas ficam rastreáveis no SQLite.
+- Gráficos interativos Plotly, com gráficos nativos do Streamlit como alternativa caso Plotly ainda não esteja instalado.
+- Armazenamento e consulta de vendas no SQLite com chave única por base e venda, histórico de importações e pendências associadas.
+- Insights descrevem resultados calculados e explicitam quando custos, quantidades ou histórico são insuficientes para uma métrica.
+
+Os arquivos enviados são limitados a 50 MB e uma cópia original é mantida no SQLite junto à base processada. Esta versão não gera PDF.
 
 ## Tecnologias
 
@@ -47,9 +54,19 @@ O ambiente validado usa Python 3.14.8; as dependências diretas estão fixadas e
 DataVision/
 ├── benchmarks/
 │   ├── __init__.py
+│   ├── data_mapping.py      # mapeamento flexível das colunas importadas
 │   └── benchmark_analysis.py # comparação reproduzível de desempenho
 ├── dashboard/
-│   └── app.py
+│   ├── app.py               # navegação e visão geral
+│   ├── shared.py            # filtros, gráficos e contexto compartilhados
+│   └── pages/
+│       ├── ajuda.py         # orientações de uso e indicadores
+│       ├── dados.py         # importação, mapeamento e qualidade
+│       ├── vendas.py        # exploração das transações
+│       ├── produtos.py      # análise de produtos e categorias
+│       ├── comercial.py     # comparação de vendedores
+│       ├── temporal.py      # tendências e comparação de períodos
+│       └── relatorios.py    # exportações CSV e Excel
 ├── data/
 │   ├── raw/                 # vendas.csv e vendas_teste.csv
 │   ├── processed/           # CSV processado, criado na execução
