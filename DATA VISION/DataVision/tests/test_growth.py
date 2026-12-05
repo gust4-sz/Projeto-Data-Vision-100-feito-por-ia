@@ -4,8 +4,10 @@ from pathlib import Path
 from random import Random
 from threading import Barrier
 from uuid import uuid4
+import asyncio
 import os
 
+import httpx
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -13,7 +15,6 @@ from sqlalchemy import func, select
 from sqlalchemy.engine import make_url
 from sqlalchemy.schema import CreateSchema, DropSchema
 from sqlalchemy.exc import IntegrityError
-from starlette.testclient import TestClient
 
 from scripts.backup_growth import backup
 from src import web
@@ -227,24 +228,54 @@ def test_failed_batch_rolls_back_and_can_resume(growth_db, monkeypatch):
 def test_management_endpoints_auth_and_live_contract(growth_db, monkeypatch):
     monkeypatch.setenv("DATAVISION_ADMIN_TOKEN", TOKEN)
     headers = {"Authorization": "Bearer " + TOKEN}
-    with TestClient(web.app, base_url="http://localhost") as client:
-        assert client.get("/api/products").status_code == 401
-        assert client.post("/api/simulation/start", json={}, headers={"Authorization": "Bearer wrong"}).status_code == 401
-        category = client.post("/api/categories", headers=headers, json={"name": "Acessórios"})
-        assert category.status_code == 201
-        assert client.post("/api/categories", headers=headers, json={"name": "acessórios"}).status_code == 409
-        invalid = client.post("/api/products", headers=headers, json=[])
-        assert invalid.status_code == 400
-        assert client.get("/api/products?limit=200", headers=headers).status_code == 400
-        assert client.get("/api/bases/demo/analise").json()["count"] == 50
-        assert client.get("/api/bases/growth/analise").json()["count"] == 0
-        metadata = client.get("/api/bases/growth").json()
-        assert client.get("/api/bases/growth", params={"revision": metadata["revision"]}).json()["unchanged"]
-        assert client.post("/api/simulation/run", json={"reference": "a"}, headers=headers).status_code == 200
-        assert client.post("/api/simulation/run", json={"reference": "a"}, headers=headers).status_code == 200
-        state = client.get("/api/simulation/status", headers=headers).json()
-        assert client.get("/api/bases/growth").json()["revision"] > metadata["revision"]
-        assert not state["settings"]["enabled"]
-        assert state["generatedSales"] >= 1
-        assert state["counts"]["generation_logs"] == 1
-        assert client.get("/api/bases/growth/export/xlsx").content.startswith(b"PK")
+    async def verify():
+        transport = httpx.ASGITransport(app=web.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as client:
+            assert (await client.get("/api/products")).status_code == 401
+            denied = await client.post("/api/simulation/start", json={}, headers={"Authorization": "Bearer wrong"})
+            assert denied.status_code == 401
+            category = await client.post("/api/categories", headers=headers, json={"name": "Acessórios"})
+            assert category.status_code == 201
+            duplicate = await client.post("/api/categories", headers=headers, json={"name": "acessórios"})
+            assert duplicate.status_code == 409
+            assert (await client.post("/api/products", headers=headers, json=[])).status_code == 400
+            assert (await client.get("/api/products?limit=200", headers=headers)).status_code == 400
+            assert (await client.get("/api/products/2147483648", headers=headers)).status_code == 400
+            assert (await client.get("/api/products/1000001", headers=headers)).status_code == 404
+            for base, expected_count in (("demo", 50), ("growth", 0)):
+                url = f"/api/bases/{base}/analise"
+                assert (await client.get(url)).json()["count"] == expected_count
+                for invalid_range in ({"start": "2026-02-30"}, {"start": "2026-02-02", "end": "2026-02-01"}):
+                    assert (await client.get(url, params=invalid_range)).status_code == 400
+            metadata = (await client.get("/api/bases/growth")).json()
+            unchanged = await client.get("/api/bases/growth", params={"revision": metadata["revision"]})
+            assert unchanged.json()["unchanged"]
+            for _ in range(2):
+                run = await client.post("/api/simulation/run", json={"reference": "a"}, headers=headers)
+                assert run.status_code == 200
+            state = (await client.get("/api/simulation/status", headers=headers)).json()
+            assert (await client.get("/api/bases/growth")).json()["revision"] > metadata["revision"]
+            assert not state["settings"]["enabled"]
+            assert state["generatedSales"] >= 1
+            assert state["counts"]["generation_logs"] == 1
+            assert (await client.get("/api/bases/growth/export/xlsx")).content.startswith(b"PK")
+
+    asyncio.run(verify())
+
+
+def test_period_comparison_respects_scenario_and_payment_filters(growth_db):
+    with growth_db.begin() as connection:
+        seller, product = create_fixture(connection, stock=4)
+        for when, qty, payment in [("2026-01-10", 1, "Pix"), ("2026-01-11", 2, "Pix"), ("2026-01-11", 1, "Cartão")]:
+            purchase = {**sale_payload(seller, product, when + payment, qty),
+                        "sale_date": when, "payment_method": payment}
+            service.record_sale(connection, purchase, source="simulation", scenario="promocoes")
+        query = {"start": "2026-01-11", "end": "2026-01-11", "compare": "previous",
+                 "scenario": "promocoes", "payment": "Pix"}
+        result = analytics.overview(connection, query)
+        assert result["count"] == 1
+        assert result["comparison"]["start"] == "2026-01-10"
+        assert result["comparison"]["metrics"]["units"] == {"previous": 1.0, "growthPct": 100.0}
+        assert analytics.describe(connection)["extraFilters"]["scenario"] == ["promocoes"]
+        empty = analytics.overview(connection, {**query, "payment": "Cartão"})
+        assert empty["comparison"]["metrics"]["revenue"]["growthPct"] is None

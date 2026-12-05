@@ -34,3 +34,10 @@ def test_base_mapeada_reaberta_preserva_recorte_e_disponibilidade(tmp_path, monk
         assert len(list(workbook["Vendas"].values)) == 2
     finally:
         workbook.close()
+
+
+def test_comparacao_na_base_demonstrativa():
+    result = web.analyze(web.sample("demo"), {"start": "2026-02-01", "end": "2026-02-28", "compare": "previous"})
+    assert result["comparison"]["start"] == "2026-01-04"
+    assert result["comparison"]["end"] == "2026-01-31"
+    assert result["comparison"]["metrics"]["revenue"]["growthPct"] is not None

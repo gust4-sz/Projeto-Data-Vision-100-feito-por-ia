@@ -12,6 +12,7 @@ interface Base {
   costs: boolean;
   units: boolean;
   revision?: number;
+  extraFilters?: Record<"scenario" | "payment", string[]>;
 }
 interface Analysis {
   count: number;
@@ -22,6 +23,7 @@ interface Analysis {
   groups: Partial<Record<"mensal" | "categorias" | "produtos" | "vendedores" | "produtosMenosVendidos", Row[]>>;
   costs?: boolean;
   updatedAt?: string;
+  comparison?: { start: string; end: string; metrics: Record<string, { previous: number | null; growthPct: number | null }> };
   growth?: { stock: number; critical: number; products: number; salesToday: number };
 }
 interface Preview {
@@ -107,6 +109,13 @@ function query() {
   }
   const source = get<HTMLSelectElement>("sale-source").value;
   if (token === "growth" && source) params.set("source", source);
+  if (token === "growth") {
+    for (const key of ["scenario", "payment"]) {
+      const value = get<HTMLSelectElement>(`sale-${key}`).value;
+      if (value) params.set(key, value);
+    }
+  }
+  if (start.value && end.value && get<HTMLInputElement>("compare-period").checked) params.set("compare", "previous");
   return params;
 }
 
@@ -118,6 +127,8 @@ function showBase(id: string, info: Base) {
   selectBase.value = id;
   get("source-filter").hidden = id !== "growth";
   get<HTMLSelectElement>("sale-source").value = "";
+  get<HTMLInputElement>("compare-period").checked = false;
+  get("period-comparison").hidden = true;
   get("growth-updated").hidden = id !== "growth";
   get("growth-updated").textContent = "";
   get("growth-low-panel").hidden = true;
@@ -129,14 +140,20 @@ function showBase(id: string, info: Base) {
 }
 
 function replaceChoices(info: Base, preserve: boolean) {
-  for (const key of dimensions) {
+  const filters: [string, string[]][] = dimensions.map(key => [key, info.filters[key]]);
+  for (const key of ["scenario", "payment"] as const) {
+    const values = info.extraFilters?.[key] ?? [];
+    get(`${key}-filter`).hidden = !values.length;
+    filters.push([`sale-${key}`, values]);
+  }
+  for (const [key, values] of filters) {
     const select = get<HTMLSelectElement>(key);
     const selected = select.value;
     const choices = document.createDocumentFragment();
     choices.append(new Option("Todos", ""));
-    for (const value of info.filters[key]) choices.append(new Option(value, value));
+    for (const value of values) choices.append(new Option(key === "sale-scenario" ? value.replaceAll("_", " ") : value, value));
     select.replaceChildren(choices);
-    if (preserve && info.filters[key].includes(selected)) select.value = selected;
+    if (preserve && values.includes(selected)) select.value = selected;
   }
 }
 
@@ -197,6 +214,7 @@ function format(value: Row[string] | undefined, formatter: Intl.NumberFormat) {
 }
 
 function render(data: Analysis, info: Base) {
+  renderComparison(data.comparison);
   const showCosts = data.costs ?? info.costs;
   const metricList: [string, string, string, string?][] = [
     ["Receita total", format(data.metrics.faturamento_total, currency), "money", "featured"],
@@ -270,6 +288,22 @@ function render(data: Analysis, info: Base) {
     link.href = `/api/bases/${token}/export/${kind}?${query()}`;
     link.hidden = !data.count;
   }
+}
+
+function renderComparison(comparison: Analysis["comparison"]) {
+  get("period-comparison").hidden = !comparison;
+  if (!comparison) return;
+  const readable = (value: string) => value.split("-").reverse().join("/");
+  get("comparison-range").textContent = `${readable(comparison.start)} a ${readable(comparison.end)}`;
+  const labels = { revenue: "Receita", sales: "Vendas", units: "Unidades vendidas" };
+  const rows = Object.entries(labels).map(([key, label]) => {
+    const metric = comparison.metrics[key];
+    const row = element("tr");
+    const change = metric.growthPct === null ? "—" : `${percentage.format(metric.growthPct)}%`;
+    row.append(element("td", label), element("td", format(metric.previous, key === "revenue" ? currency : integer)), element("td", change));
+    return row;
+  });
+  get("comparison-rows").replaceChildren(...rows);
 }
 
 type Column = [key: string, title: string, formatter?: Intl.NumberFormat];
@@ -471,13 +505,13 @@ window.addEventListener("resize", () => { if (base) drawChart(drawRows, chartCos
 
 async function pollGrowth() {
   if (token !== "growth" || selectBase.value !== token || document.hidden || polling || !base) return;
-  if (["start", "end", ...dimensions].includes(document.activeElement?.id ?? "")) return;
+  if (get("filters").contains(document.activeElement)) return;
   polling = true;
   const version = requestVersion;
   try {
     const previousRevision = displayedGrowthRevision;
     const info = await api<Base | { unchanged: true }>(`/api/bases/growth?revision=${previousRevision ?? ""}`);
-    if (version !== requestVersion) return;
+    if (version !== requestVersion || get("filters").contains(document.activeElement)) return;
     if ("unchanged" in info) return;
     if (start.value === base.start) start.value = info.start;
     if (end.value === base.end) end.value = info.end;

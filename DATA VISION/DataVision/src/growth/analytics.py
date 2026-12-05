@@ -1,10 +1,11 @@
 ﻿"""Indicadores com agregação SQL e linhas do painel paginadas."""
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal
 from time import monotonic
 
 from sqlalchemy import String, cast, distinct, func, select
 
+from src.periods import comparison, date_bounds, previous_period
 from .schema import categories, generation_logs, inventory, products, sale_items, sales, sellers
 from .service import MAX_SALES, integer
 from .simulation import DEFAULTS, get_settings, utcnow
@@ -13,17 +14,21 @@ DIMENSIONS = {"produto": sale_items.c.product_name, "categoria": sale_items.c.ca
               "vendedor": sale_items.c.seller_name}
 JOIN = sale_items.join(sales, sales.c.id == sale_items.c.sale_id)
 COST = sale_items.c.unit_cost * sale_items.c.quantity
+EXTRA_FILTERS = {"scenario": sales.c.scenario, "payment": sales.c.payment_method}
 
 
 def conditions(query):
     where = []
-    for key, field in DIMENSIONS.items():
+    for key, field in {**DIMENSIONS, **EXTRA_FILTERS}.items():
         if query.get(key):
+            if len(query[key]) > 200:
+                raise ValueError("O valor de filtro é muito longo.")
             where.append(field == query[key])
-    if query.get("start"):
-        where.append(sales.c.sale_date >= date.fromisoformat(query["start"]))
-    if query.get("end"):
-        where.append(sales.c.sale_date <= date.fromisoformat(query["end"]))
+    start, end = date_bounds(query)
+    if start:
+        where.append(sales.c.sale_date >= start)
+    if end:
+        where.append(sales.c.sale_date <= end)
     if query.get("source"):
         if query["source"] not in {"manual", "simulation", "historical"}:
             raise ValueError("Origem de venda desconhecida.")
@@ -92,13 +97,16 @@ def describe(connection):
     start, end, received = connection.execute(select(func.min(sales.c.sale_date), func.max(sales.c.sale_date),
                                                       func.count()).select_from(sales)).one()
     fields = {key: list(connection.scalars(select(field).distinct().order_by(field))) for key, field in DIMENSIONS.items()}
+    extra = {key: list(connection.scalars(select(field).where(field.is_not(None)).distinct().order_by(field)))
+             for key, field in EXTRA_FILTERS.items()}
     return {"start": start.isoformat() if start else "", "end": end.isoformat() if end else "",
-            "filters": fields, "sourceRows": received, "validRows": received, "issues": 0, "costs": True, "units": True}
+            "filters": fields, "extraFilters": extra, "sourceRows": received, "validRows": received, "issues": 0, "costs": True, "units": True}
 
 
 def overview(connection, query):
     initial = monotonic()
     where = conditions(query)
+    period = previous_period(query)
     row = summary(connection, where)
     per_page = 25
     page = min(integer(int(query.get("page", "1")), "Página", 1, 1_000_000),
@@ -127,11 +135,17 @@ def overview(connection, query):
     start_today = datetime.combine(utcnow().date(), time.min, tzinfo=timezone.utc)
     added = connection.scalar(select(func.count()).select_from(sales).where(sales.c.created_at >= start_today))
     now = utcnow().isoformat()
-    return {"page": page, "count": row.count, "rowCount": row.lines,
+    result = {"page": page, "count": row.count, "rowCount": row.lines,
             "sales": list(lines(connection, where, per_page, (page - 1) * per_page)),
             "metrics": metrics, "groups": groups, "costs": complete, "updatedAt": now,
             "growth": {"stock": stock, "critical": critical, "products": catalog, "salesToday": added,
                        "queryMs": round((monotonic() - initial) * 1000, 1)}}
+    if period:
+        previous = summary(connection, conditions({**query, "start": period[0].isoformat(), "end": period[1].isoformat()}))
+        result["comparison"] = comparison(period,
+            {"revenue": amount(row.revenue), "sales": row.count, "units": row.quantity},
+            {"revenue": amount(previous.revenue), "sales": previous.count, "units": previous.quantity})
+    return result
 
 
 def health(connection):

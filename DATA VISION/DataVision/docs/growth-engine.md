@@ -94,6 +94,8 @@ python -m benchmarks.benchmark_growth 1000 10000 100000 1000000
 
 Nesta execução local em SQLite, a consulta de 1.000.000 de vendas sintéticas levou aproximadamente 15,8 s na base inteira e 4,8 s no recorte mensal. Esses tempos incluem todas as agregações do painel e o retorno de uma página. O cenário de produção em PostgreSQL requer medição com dados e índices representativos.
 
+O teste de carga com 2.000.000 de vendas sintéticas levou 46,5 s na base inteira, 16,2 s no recorte mensal e 18,3 s com a comparação do mês ao intervalo anterior. Esse teste usa um banco descartável e excede intencionalmente o limite operacional de gravação.
+
 ## Evidências da validação
 
 - 102 testes passaram com SQLite e PostgreSQL 17, incluindo concorrência, rollback, idempotência, autorização e integração analítica.

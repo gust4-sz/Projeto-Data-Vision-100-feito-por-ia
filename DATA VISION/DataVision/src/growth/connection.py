@@ -11,11 +11,16 @@ from .schema import simulation
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def backup_dir():
+    return Path(os.getenv("DATAVISION_BACKUP_DIR") or ROOT / "backups").resolve()
+
+
 def database_url():
     configured = os.getenv("DATAVISION_DATABASE_URL")
     if configured:
         return configured.replace("postgresql://", "postgresql+psycopg://", 1) if configured.startswith("postgresql://") else configured
-    return URL.create("sqlite", database=str(ROOT / "database" / "growth.sqlite3"))
+    directory = Path(os.getenv("DATAVISION_DATA_DIR") or ROOT / "database").resolve()
+    return URL.create("sqlite", database=str(directory / "growth.sqlite3"))
 
 
 @lru_cache(maxsize=4)

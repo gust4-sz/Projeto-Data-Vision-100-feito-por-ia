@@ -225,11 +225,20 @@ python -m benchmarks.benchmark_analysis --rows 50000 --repeat 5
 
 O script confere se KPIs e agregações são equivalentes antes de medir e apresenta a mediana dos tempos. Na execução local de referência, 50 mil linhas levaram 0,162 s no fluxo repetido e 0,072 s na análise consolidada (redução medida de 55,7%). O resultado varia conforme máquina e ambiente.
 
+## Dashboard em execução
+
+Capturas feitas no Chrome com os dados fictícios de demonstração.
+
+![Dashboard operacional com comparação de crescimento](docs/images/dashboard-operacional.png)
+
+[Visualização em tela móvel](docs/images/dashboard-mobile.png)
+
+Para configurar caminhos, defina `DATAVISION_DATA_DIR` para o SQLite operacional e `DATAVISION_BACKUP_DIR` para os backups. A URL explícita do banco tem precedência sobre o caminho padrão. Aplique as regras de simulação com `python -m scripts.configure_simulation simulation.example.toml`. Os eventos operacionais saem em JSON e o nível pode ser ajustado com `DATAVISION_LOG_LEVEL`.
+
+Veja as [consultas SQL e os filtros operacionais](docs/consultas-sql.md) e as [instruções de publicação](docs/publicacao.md). O benchmark operacional pode ser executado com `python -m benchmarks.benchmark_growth 2000000` e usa uma base descartável, acima do limite operacional para fins de medição.
+
 ## Melhorias futuras
 
-- Ampliar cenários para arquivos corrompidos e avaliar desempenho com bases maiores.
-- Adicionar logs estruturados e configuração externa para caminhos e regras.
-- Implementar autenticação e autorização antes de disponibilizar a aplicação em rede.
+- Adotar autenticação individual para ambientes compartilhados.
 - Avaliar proteção de dados em repouso, retenção e exclusão de bases importadas.
 - Adicionar política de atualização de dependências e análise automatizada de segurança.
-- Adicionar capturas de tela do dashboard em execução e instruções de publicação.

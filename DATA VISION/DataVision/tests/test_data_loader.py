@@ -121,6 +121,29 @@ def test_upload_csv_malformado_mostra_erro_controlado():
         carregar_upload_bruto("malformado.csv", b'data,produto\n2026-01-01,"sem fechar\n')
 
 
+@pytest.mark.parametrize("name,content", [
+    ("binario.csv", b"data,produto\n2026-01-01,Te\x00ste\n"),
+    ("disfarcado.xlsx", b"data,produto\n2026-01-01,Teste\n"),
+    ("campos_excedentes.csv", b"data,produto,valor\n2026-01-01,Teste,10\n2026-01-02,Mouse,15,extra\n"),
+])
+def test_arquivos_corrompidos_ou_incompletos(name, content):
+    with pytest.raises(ValueError):
+        carregar_upload_bruto(name, content)
+
+
+def test_csv_com_campo_final_ausente_preserva_a_linha_para_triagem():
+    result = carregar_upload_bruto("linha_curta.csv", b"data,produto,valor\n2026-01-01,Teste,10\n2026-01-02,Mouse\n")
+    assert len(result) == 2
+    assert pd.isna(result.loc[1, "valor"])
+
+
+def test_exportacao_xlsx_truncada_e_rejeitada(vendas_validas):
+    file = BytesIO()
+    vendas_validas.to_excel(file, index=False)
+    with pytest.raises(ValueError, match="corrompido"):
+        carregar_upload_bruto("truncado.xlsx", file.getvalue()[:-22])
+
+
 def test_upload_bruto_rejeita_cabecalhos_csv_duplicados():
     with pytest.raises(ValueError, match="colunas duplicados"):
         carregar_upload_bruto("duplicado.csv", b"Date,Date\n2026-01-01,2026-01-02\n")

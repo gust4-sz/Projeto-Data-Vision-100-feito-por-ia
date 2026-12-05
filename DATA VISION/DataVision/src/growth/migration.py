@@ -11,7 +11,7 @@ from security.file_security import LIMITE_UPLOAD_BYTES, normalizar_nome_arquivo_
 from src.data_cleaner import processar_dados
 from src.data_loader import carregar_upload
 
-from .connection import ROOT, engine, lock_writes
+from .connection import backup_dir, engine, lock_writes
 from .schema import categories, imports, inventory, products, sale_items, sales, sellers
 from .service import MAX_LINE_CENTS, MAX_PRODUCTS, MAX_QUANTITY, MAX_SALES, Conflict, cents, put, text
 from .simulation import lookup
@@ -117,7 +117,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("file", type=Path)
     parser.add_argument("--namespace", required=True)
-    parser.add_argument("--backups", type=Path, default=ROOT / "backups" / "csv")
+    parser.add_argument("--backups", type=Path, default=backup_dir() / "csv")
     args = parser.parse_args()
     with args.file.open("rb") as source:
         content = source.read(LIMITE_UPLOAD_BYTES + 1)

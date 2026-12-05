@@ -5,15 +5,14 @@ import random
 from datetime import datetime, timedelta, timezone
 from time import monotonic, sleep
 from uuid import uuid4
-from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select, update
 
 from .connection import engine, lock_writes
+from .event_log import event
 from .schema import categories, category_key, customers, generation_logs, inventory, products, sales, sellers, simulation
-from .service import MAX_QUANTITY, MAX_SALES, boolean, create_product, decimal_string, edit_product, integer, move_stock, put, record_sale
+from .service import BUSINESS_ZONE, MAX_QUANTITY, MAX_SALES, boolean, create_product, decimal_string, edit_product, integer, move_stock, put, record_sale
 
-LOGGER = logging.getLogger(__name__)
 CATALOG = (
     ("Informática", "Notebook", ("14 pol.", "15 pol.", "16 pol."), 1600, 4900),
     ("Hardware", "Placa-mãe", ("Mini-ITX", "Micro-ATX", "ATX"), 360, 1100),
@@ -126,7 +125,7 @@ def simulation_participants(connection):
 
 
 def run_batch(connection, settings, key, now, catalog_rng):
-    local_date = now.astimezone(ZoneInfo("America/Sao_Paulo")).date()
+    local_date = now.astimezone(BUSINESS_ZONE).date()
     demand, supply, discount = SCENARIOS[settings["scenario"]]
     supply *= settings["supply_multiplier"]
     if settings["promotion_discount_percent"] is not None:
@@ -217,13 +216,15 @@ def run(connection, key, scheduled=False, now=None, rng=None):
         with connection.begin_nested():
             generated, completed = run_batch(connection, settings, key, now, rng or random.Random())
     except Exception as failure:
-        LOGGER.warning("Lote de simulação revertido (%s).", type(failure).__name__)
+        event(logging.WARNING, "simulation_rollback", error_type=type(failure).__name__)
         status = "failed"
         error = str(failure) if isinstance(failure, ValueError) else "Falha interna. Nenhuma alteração do lote foi aplicada."
     values = dict(run_key=key, execution_date=now, scheduled=scheduled, scenario=settings["scenario"],
                   generated_products=generated, generated_sales=completed, execution_status=status,
                   execution_duration=round(monotonic() - started, 3), error_message=error)
     put(connection, generation_logs, **values)
+    event(logging.INFO, "simulation_attempt", status=status, scheduled=scheduled,
+          products=generated, sales=completed, duration_seconds=values["execution_duration"])
     return values
 
 
@@ -247,11 +248,11 @@ def tick(connection, now=None):
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO)
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     while True:
         try:
             with engine().begin() as db:
                 tick(db)
         except Exception as failure:
-            LOGGER.warning("Agendador indisponível (%s).", type(failure).__name__)
+            event(logging.WARNING, "scheduler_unavailable", error_type=type(failure).__name__)
         sleep(15)

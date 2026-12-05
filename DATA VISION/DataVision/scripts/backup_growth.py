@@ -12,7 +12,7 @@ from uuid import uuid4
 
 from sqlalchemy.engine import make_url
 
-from src.growth.connection import ROOT, database_url
+from src.growth.connection import backup_dir, database_url
 from src.growth.service import integer
 
 LOGGER = logging.getLogger(__name__)
@@ -67,7 +67,7 @@ def backup(directory, url=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--directory", type=Path, default=ROOT / "backups" / "database")
+    parser.add_argument("--directory", type=Path, default=backup_dir() / "database")
     parser.add_argument("--every-hours", type=int)
     args = parser.parse_args()
     if args.every_hours is not None:

@@ -188,6 +188,8 @@ main { inline-size: min(100%, var(--content-width)); min-inline-size: 0; padding
 }
 #filters h2 { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-label); }
 #filters h2 .icon { color: var(--text-link); }
+.compare-toggle { display: flex; align-items: center; grid-column: 1 / -1; }
+.compare-toggle input { inline-size: 1.1rem; min-block-size: 1.1rem; accent-color: var(--color-primary); }
 #filters:has(#source-filter:not([hidden])) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .growth-updated { color: var(--text-secondary); margin-block-end: var(--space-3); }
 .growth-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: var(--space-3); align-items: end; margin-block: var(--space-4); }

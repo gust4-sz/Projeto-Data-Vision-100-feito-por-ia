@@ -34,11 +34,12 @@ def benchmark(size, directory):
                      "category_name": "Hardware"} for item in batch
                 ])
         with database.connect() as connection:
-            for query in ({}, {"start": "2026-06-01", "end": "2026-06-30"}):
+            june = {"start": "2026-06-01", "end": "2026-06-30"}
+            for label, query in (("Base inteira", {}), ("Junho", june), ("Junho + anterior", {**june, "compare": "previous"})):
                 before = perf_counter()
                 result = overview(connection, query)
                 assert result["count"] == size if not query else 0 < result["count"] < size
-                print(f"{size:>9} linhas | {'Junho' if query else 'Base inteira':13} | "
+                print(f"{size:>9} linhas | {label:17} | "
                       f"{(perf_counter() - before) * 1000:8.1f} ms", flush=True)
     finally:
         database.dispose()
@@ -48,8 +49,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sizes", nargs="*", type=int, default=[1000, 10000, 100000])
     options = parser.parse_args()
-    if any(not 20 <= size <= 1_000_000 for size in options.sizes):
-        parser.error("Informe tamanhos entre 20 e 1.000.000.")
+    if any(not 20 <= size <= 2_000_000 for size in options.sizes):
+        parser.error("Informe tamanhos entre 20 e 2.000.000 para o ensaio isolado.")
     with TemporaryDirectory(prefix=".pytest-growth-benchmark-", dir=Path.cwd()) as temp:
         for size in options.sizes:
             benchmark(size, Path(temp))

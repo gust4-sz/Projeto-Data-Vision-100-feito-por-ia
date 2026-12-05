@@ -1,0 +1,9 @@
+[simulation]
+enabled = false
+interval_minutes = 60
+max_new_products = 2
+max_new_sales = 20
+max_records_per_run = 100
+scenario = "normal"
+stock_replenishment_probability = 0.2
+price_update_probability = 0.05

@@ -23,6 +23,7 @@ from .data_mapping import CAMPOS_EXIBICAO, IGNORAR_COLUNA, mapear_para_vendas, s
 from .database import consultar_base, consultar_bases, consultar_metadados_base, consultar_pendencias_base, salvar_base
 from .export_safety import proteger_dados_para_planilha
 from .growth.api import routes as growth_routes
+from .periods import comparison, date_bounds, previous_period
 from .reports import gerar_excel_em_memoria
 from .sales_analysis import analisar_vendas
 
@@ -96,9 +97,10 @@ def filtered(base, query):
     sales = base.sales
     dates = sales["data"].dt.strftime("%Y-%m-%d")
     mask = pd.Series(True, index=sales.index)
-    for key, compare in (("start", dates.ge), ("end", dates.le)):
-        if query.get(key):
-            mask &= compare(query[key])
+    start, end = date_bounds(query)
+    for value, compare in ((start, dates.ge), (end, dates.le)):
+        if value:
+            mask &= compare(value.isoformat())
     for key in DIMENSIONS:
         if query.get(key):
             mask &= sales[key].eq(query[key])
@@ -119,6 +121,7 @@ def display_columns(frame, base):
 
 
 def analyze(base, query):
+    period = previous_period(query)
     sales = filtered(base, query)
     analysis = analisar_vendas(sales) if not sales.empty else None
     page = min(max(1, int(query.get("page", "1"))), max(1, (len(sales) + PAGE_SIZE - 1) // PAGE_SIZE))
@@ -132,6 +135,17 @@ def analyze(base, query):
                 frame = frame.sort_values("faturamento", ascending=False, kind="stable")
             result["groups"][name] = records(display_columns(frame if name == "mensal" else frame.head(10), base))
         result["metrics"] = records(display_columns(pd.DataFrame([analysis["indicadores"]]), base))[0]
+    if period:
+        previous = filtered(base, {**query, "start": period[0].isoformat(), "end": period[1].isoformat()})
+        previous_units = int(previous["quantidade"].sum()) if base.units else None
+        previous_revenue = float((previous["quantidade"] * previous["preco_unitario"].astype(float)).sum())
+        if not np.isfinite(previous_revenue):
+            raise ValueError("O faturamento do período anterior excede o limite numérico.")
+        result["comparison"] = comparison(period,
+            {"revenue": result["metrics"].get("faturamento_total", 0), "sales": len(sales),
+             "units": int(sales["quantidade"].sum()) if base.units else None},
+            {"revenue": previous_revenue,
+             "sales": len(previous), "units": previous_units})
     return result
 
 

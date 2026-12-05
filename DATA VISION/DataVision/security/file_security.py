@@ -83,6 +83,8 @@ def _validar_csv_stream(stream, opcoes):
                 raise ErroValidacaoArquivo(
                     f"O arquivo excede o limite de {LIMITE_COLUNAS_UPLOAD} colunas."
                 )
+            if len(linha) > len(cabecalho):
+                raise ErroValidacaoArquivo("O CSV contém um registro com mais campos do que o cabeçalho.")
             registros += 1
             if registros > LIMITE_LINHAS_UPLOAD:
                 unidade = "registro" if LIMITE_LINHAS_UPLOAD == 1 else "registros"

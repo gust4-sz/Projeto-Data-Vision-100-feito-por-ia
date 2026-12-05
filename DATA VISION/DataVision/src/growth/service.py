@@ -2,6 +2,7 @@
 import hashlib
 import json
 from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
 from decimal import Decimal, InvalidOperation
 
 from sqlalchemy import func, insert, select, update
@@ -13,6 +14,7 @@ MAX_CENTS = 100_000_000
 MAX_SALES = 1_000_000
 MAX_PRODUCTS = 100_000
 MAX_LINE_CENTS = 100_000_000_000
+BUSINESS_ZONE = ZoneInfo("America/Sao_Paulo")
 
 
 class Conflict(ValueError):
@@ -35,6 +37,10 @@ def integer(value, label, low=0, high=MAX_QUANTITY):
     if type(value) is not int or not low <= value <= high:
         raise ValueError(f"{label} deve ser um inteiro entre {low} e {high}.")
     return value
+
+
+def identifier(value, label):
+    return integer(value, label, 1, 2_147_483_647)
 
 
 def boolean(value, label):
@@ -69,6 +75,7 @@ def put(connection, table, **values):
 
 
 def get(connection, table, item_id):
+    identifier(item_id, "Identificador")
     row = connection.execute(select(table).where(table.c.id == item_id)).mappings().first()
     if row is None:
         raise Missing("Registro não encontrado.")
@@ -94,7 +101,7 @@ def create_product(connection, payload, simulated=False):
     limit = min(MAX_PRODUCTS, capacity.get("max_total_products", 10_000))
     if connection.scalar(select(func.count()).select_from(products)) >= limit:
         raise Conflict("O catálogo atingiu o limite configurado.")
-    category = integer(payload.get("category_id"), "Categoria", 1)
+    category = identifier(payload.get("category_id"), "Categoria")
     get(connection, categories, category)
     product_id = put(
         connection, products,
@@ -129,7 +136,7 @@ def edit_product(connection, product_id, payload):
         if key in payload:
             values[key] = cents(payload[key])
     if "category_id" in payload:
-        values["category_id"] = integer(payload["category_id"], "Categoria", 1)
+        values["category_id"] = identifier(payload["category_id"], "Categoria")
         get(connection, categories, values["category_id"])
     if "active" in payload:
         values["active"] = boolean(payload["active"], "Ativo")
@@ -168,15 +175,16 @@ def record_sale(connection, payload, source="manual", scenario=None):
         return existing.id
     if connection.scalar(select(func.count()).select_from(sales)) >= MAX_SALES:
         raise Conflict("A base atingiu o limite de vendas.")
-    seller = get(connection, sellers, integer(payload.get("seller_id"), "Vendedor", 1))
+    seller = get(connection, sellers, identifier(payload.get("seller_id"), "Vendedor"))
     if not seller["active"]:
         raise Conflict("Vendedor inativo.")
     customer_id = payload.get("customer_id")
     if customer_id is not None:
-        get(connection, customers, integer(customer_id, "Cliente", 1))
+        get(connection, customers, identifier(customer_id, "Cliente"))
     value = payload.get("sale_date")
-    sale_date = date.fromisoformat(value) if isinstance(value, str) else date.today() if value is None else None
-    if sale_date is None or sale_date > date.today():
+    today = datetime.now(BUSINESS_ZONE).date()
+    sale_date = date.fromisoformat(value) if isinstance(value, str) else today if value is None else None
+    if sale_date is None or sale_date > today:
         raise ValueError("Informe uma data de venda válida até hoje.")
     items = payload.get("items")
     if not isinstance(items, list) or not 1 <= len(items) <= 50:
@@ -190,7 +198,7 @@ def record_sale(connection, payload, source="manual", scenario=None):
         if not isinstance(item, dict):
             raise ValueError("Cada item deve informar produto e quantidade.")
         validate_fields(item, ("product_id", "quantity", "discount"))
-        product_id = integer(item.get("product_id"), "Produto", 1)
+        product_id = identifier(item.get("product_id"), "Produto")
         if product_id in unique:
             raise ValueError("Informe cada produto uma única vez na venda.")
         unique.add(product_id)

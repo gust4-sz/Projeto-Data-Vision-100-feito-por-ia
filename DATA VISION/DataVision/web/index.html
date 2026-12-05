@@ -61,12 +61,20 @@
       <label>Produto<select id="produto"></select></label>
       <label>Vendedor<select id="vendedor"></select></label>
       <label id="source-filter" hidden>Origem<select id="sale-source"><option value="">Todas</option><option value="historical">Histórico</option><option value="manual">Manual</option><option value="simulation">Simulação</option></select></label>
+      <label id="scenario-filter" hidden>Cenário<select id="sale-scenario"></select></label>
+      <label id="payment-filter" hidden>Pagamento<select id="sale-payment"></select></label>
       <button type="button" id="reset">Limpar</button>
+      <label class="compare-toggle"><input id="compare-period" type="checkbox"> Comparar com o período anterior</label>
     </form>
     <section class="indicators" aria-labelledby="indicators-title">
       <h2 id="indicators-title">Indicadores comerciais</h2>
       <p id="growth-updated" class="growth-updated" hidden></p>
       <div id="metrics" class="metrics"></div>
+    </section>
+    <section id="period-comparison" class="panel sales" aria-labelledby="comparison-title" hidden>
+      <h2 id="comparison-title">Crescimento em relação ao período anterior</h2>
+      <p id="comparison-range"></p>
+      <div class="table-wrap"><table><thead><tr><th scope="col">Indicador</th><th scope="col">Período anterior</th><th scope="col">Variação</th></tr></thead><tbody id="comparison-rows"></tbody></table></div>
     </section>
     <section id="desempenho" class="charts" aria-label="Desempenho comercial" tabindex="-1">
       <article class="panel trend">

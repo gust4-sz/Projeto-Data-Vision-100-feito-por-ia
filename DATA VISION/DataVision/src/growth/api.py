@@ -22,11 +22,11 @@ from starlette.routing import Route
 from security.file_security import LIMITE_UPLOAD_BYTES
 from src.export_safety import _proteger_texto
 from . import analytics, service, simulation
-from .connection import ROOT, engine, lock_writes
+from .connection import backup_dir, engine, lock_writes
+from .event_log import event
 from .migration import migrate
 from .schema import categories, category_key, customers, generation_logs, imports, inventory, inventory_movements, price_history, products, sale_items, sales, sellers, simulation as schedule
 
-LOGGER = logging.getLogger(__name__)
 TRAFFIC = deque()
 QUERY_DURATIONS = deque(maxlen=100)
 TRAFFIC_LOCK = Lock()
@@ -72,7 +72,7 @@ def error_response(error):
                              else "Operação conflita com um registro ou vínculo existente."}, status_code=409)
     if isinstance(error, (ValueError, OverflowError)):
         return JSONResponse({"error": str(error)}, status_code=400)
-    LOGGER.warning("Falha na base operacional (%s).", type(error).__name__)
+    event(logging.WARNING, "operation_failed", error_type=type(error).__name__)
     return JSONResponse({"error": "Base operacional indisponível. Confira a conexão e as migrações."}, status_code=503)
 
 
@@ -91,6 +91,7 @@ def dispatch(action, request, payload, write):
 def route(action, admin=True, write=False, upload=False):
     @wraps(action)
     async def endpoint(request):
+        started = monotonic()
         try:
             if admin:
                 require_admin(request)
@@ -105,9 +106,14 @@ def route(action, admin=True, write=False, upload=False):
                 payload = json.loads(await body(request, 65536))
                 if not isinstance(payload, dict):
                     raise ValueError("Envie um objeto JSON.")
-            return await run_in_threadpool(dispatch, action, request, payload, write)
+            response = await run_in_threadpool(dispatch, action, request, payload, write)
         except (ValueError, OverflowError, SQLAlchemyError, HTTPException, RuntimeError, OSError) as error:
-            return error_response(error)
+            response = error_response(error)
+        if write or response.status_code >= 400 or action is overview:
+            event(logging.WARNING if response.status_code >= 400 else logging.INFO, "http_operation",
+                  operation=action.__name__, method=request.method, status=response.status_code,
+                  duration_ms=round((monotonic() - started) * 1000, 1))
+        return response
     return endpoint
 
 
@@ -131,7 +137,7 @@ def collection(table):
             if field in query:
                 if field not in table.c:
                     raise ValueError("Filtro indisponível neste recurso.")
-                where.append(table.c[field] == service.integer(int(query[field]), field, 1))
+                where.append(table.c[field] == service.identifier(int(query[field]), field))
         if "active" in query:
             if "active" not in table.c or query["active"] not in ("true", "false"):
                 raise ValueError("Filtro de atividade inválido.")
@@ -196,7 +202,7 @@ def sale_detail(connection, request, _payload):
 
 def replenish(connection, _request, payload):
     service.validate_fields(payload, ("product_id", "quantity"))
-    key = service.integer(payload.get("product_id"), "Produto", 1)
+    key = service.identifier(payload.get("product_id"), "Produto")
     units = service.integer(payload.get("quantity"), "Quantidade", 1)
     service.get(connection, products, key)
     return JSONResponse({"id": service.move_stock(connection, key, units, "replenishment")}, status_code=201)
@@ -227,7 +233,7 @@ def run(connection, _request, payload):
 
 def historical(connection, request, payload):
     return JSONResponse(migrate(connection, request.query_params.get("name"), payload,
-                                request.query_params.get("namespace"), ROOT / "backups" / "csv"))
+                                request.query_params.get("namespace"), backup_dir() / "csv"))
 
 
 def historical_detail(connection, request, _payload):
