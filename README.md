@@ -1,180 +1,490 @@
-# DataVision
 
-**DataVision** é um projeto de análise de vendas da empresa fictícia **Nexus Commerce**. O sistema importa CSV e Excel, identifica inconsistências, prepara os dados, calcula indicadores comerciais, gera gráficos e relatórios e armazena vendas em SQLite.
+<div align="center">
 
-## Prévia
+# 📊 DataVision
 
-Os gráficos abaixo foram gerados pelo pipeline com os dados de exemplo incluídos no projeto.
+### Business Intelligence & Data Analytics Platform
 
-### Faturamento mensal
+**Transformando dados em informações. Informações em decisões.**
 
-![Gráfico de faturamento mensal](docs/images/faturamento_mensal.png)
+![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![Pandas](https://img.shields.io/badge/Pandas-150458?style=for-the-badge&logo=pandas&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
+![NumPy](https://img.shields.io/badge/NumPy-013243?style=for-the-badge&logo=numpy&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
 
-### Lucro bruto por categoria
+![Status](https://img.shields.io/badge/Status-Em%20Evolução-success?style=flat-square)
+![AI](https://img.shields.io/badge/Development-AI%20Powered-8B5CF6?style=flat-square)
+![Tests](https://img.shields.io/badge/Testing-Pytest-blue?style=flat-square)
 
-![Gráfico de lucro por categoria](docs/images/lucro_por_categoria.png)
+</div>
 
-### Produtos mais vendidos
+---
 
-![Gráfico de produtos mais vendidos](docs/images/produtos_mais_vendidos.png)
+## 🧠 Sobre o projeto
 
-### Faturamento e custos
+O **DataVision** é uma plataforma de Business Intelligence e Data Analytics desenvolvida para transformar dados comerciais em informações estratégicas, acessíveis e visualmente intuitivas.
 
-![Comparação de faturamento e custos](docs/images/faturamento_vs_custos.png)
+O projeto utiliza a empresa fictícia **Nexus Commerce** como ambiente de simulação empresarial, permitindo analisar vendas, produtos, vendedores, categorias, faturamento, custos e rentabilidade.
 
-## Funcionalidades
+Sua proposta é demonstrar como tecnologias de processamento, armazenamento e visualização de dados podem trabalhar de maneira integrada para apoiar a tomada de decisões.
 
-- Importação de arquivos CSV e XLSX com validação das colunas obrigatórias; CSVs detectam o separador, aceitam UTF-8/CP1252 e inferem decimal/milhar nas colunas numéricas.
-- Diagnóstico de ausências, duplicatas completas, IDs repetidos e quantidades negativas.
-- Padronização de textos, conversão de datas e valores numéricos e preservação dos arquivos brutos.
-- Separação de registros inválidos com o motivo para investigação.
-- Cálculo de faturamento, custos, lucro bruto, margem, ticket médio, vendas e unidades.
-- Identificação de produto mais vendido, categoria mais rentável e melhor vendedor.
-- Gráficos de faturamento mensal, lucro por categoria, produtos, vendedores, evolução diária e comparação entre faturamento e custos.
-- Exportação de dados e indicadores para CSV e geração de relatório Excel com abas temáticas.
-- Dashboard Streamlit com filtros por período, produto, categoria e vendedor, além de upload e downloads.
-- Armazenamento e consulta de vendas no SQLite com chave única por venda e histórico de importações.
+---
 
-## Tecnologias
+## 🤖 Desenvolvimento com Inteligência Artificial
 
-Python 3, Pandas, NumPy, Matplotlib, Seaborn, OpenPyXL, Streamlit, SQLite e Pytest.
+O DataVision nasceu como um experimento de desenvolvimento de software utilizando inteligência artificial como ferramenta central na construção do código.
 
-O ambiente validado usa Python 3.14.8; as dependências diretas estão fixadas em `requirements.txt` para reproduzir essa configuração.
+O projeto explora a aplicação de:
 
-## Estrutura
+- Engenharia de prompts.
+- Desenvolvimento assistido por IA.
+- Planejamento de sistemas.
+- Engenharia de software.
+- Refatoração de código.
+- Engenharia de dados.
+- Segurança da informação.
+- Testes automatizados.
+- Documentação técnica.
+- Otimização de performance.
+
+A proposta é investigar como a colaboração entre inteligência humana e inteligência artificial pode contribuir para a construção e evolução de sistemas complexos.
+
+O direcionamento, os objetivos e as decisões do projeto são conduzidos pelo responsável pelo projeto, com suporte de ferramentas de IA.
+
+---
+
+## 🎯 Objetivos
+
+- Automatizar o processamento de dados comerciais.
+- Identificar inconsistências em bases de dados.
+- Transformar registros brutos em indicadores estratégicos.
+- Facilitar a interpretação de informações empresariais.
+- Desenvolver uma arquitetura modular e evolutiva.
+- Explorar conceitos de Business Intelligence.
+- Aplicar boas práticas de desenvolvimento de software.
+
+---
+
+## 🚀 Funcionalidades
+
+### 📥 Ingestão de dados
+
+- Importação de arquivos CSV e XLSX.
+- Validação de estrutura e colunas.
+- Detecção de separadores.
+- Suporte a diferentes codificações.
+- Tratamento de formatos numéricos.
+- Preservação dos dados originais.
+
+### 🧹 Data Cleaning
+
+- Identificação de dados ausentes.
+- Detecção de registros duplicados.
+- Validação de identificadores.
+- Tratamento de valores inválidos.
+- Normalização de informações.
+- Separação de registros inconsistentes.
+
+### 📈 Business Intelligence
+
+- Faturamento total.
+- Custo total.
+- Lucro bruto.
+- Margem de lucro.
+- Ticket médio.
+- Quantidade de vendas.
+- Unidades comercializadas.
+- Produtos mais vendidos.
+- Categorias mais rentáveis.
+- Ranking de vendedores.
+- Evolução temporal das vendas.
+
+### 📊 Dashboard interativo
+
+- Interface desenvolvida com Streamlit.
+- Visualização gráfica de indicadores.
+- Filtros por período.
+- Filtros por produto.
+- Filtros por categoria.
+- Filtros por vendedor.
+- Upload de novas bases.
+- Exportação de informações.
+
+### 🗄️ Banco de dados
+
+- Persistência de vendas utilizando SQLite.
+- Controle de identificadores únicos.
+- Atualização de registros existentes.
+- Histórico de importações.
+- Consultas estruturadas.
+- Prevenção de duplicidades na persistência.
+
+### 📑 Relatórios
+
+- Exportação CSV.
+- Relatórios Excel.
+- Indicadores comerciais.
+- Relatórios mensais.
+- Análise por categoria.
+- Análise por produto.
+- Análise por vendedor.
+
+---
+
+## 🏗️ Arquitetura do sistema
+
+```mermaid
+flowchart TD
+    A[CSV / XLSX] --> B[Data Loader]
+    B --> C[Validação de Dados]
+    C --> D[Data Cleaner]
+    D --> E[Dados Processados]
+    D --> F[Relatório de Inconsistências]
+    E --> G[Sales Analysis]
+    E --> H[(SQLite)]
+    G --> I[Indicadores Comerciais]
+    G --> J[Data Visualization]
+    G --> K[Reports Engine]
+    I --> L[Dashboard Streamlit]
+    J --> L
+    K --> M[CSV / Excel]
+    H --> N[Persistência e Consultas]
+```
+
+O DataVision utiliza uma arquitetura modular que separa as responsabilidades de ingestão, tratamento, análise, visualização, exportação e persistência de dados.
+
+---
+
+## 💻 Stack tecnológica
+
+| Tecnologia | Aplicação |
+|---|---|
+| Python | Linguagem principal |
+| Pandas | Manipulação e análise de dados |
+| NumPy | Operações numéricas |
+| Streamlit | Dashboard interativo |
+| Matplotlib | Visualização gráfica |
+| Seaborn | Visualização estatística |
+| SQLite | Persistência de dados |
+| OpenPyXL | Relatórios Excel |
+| Pytest | Testes automatizados |
+| Git | Controle de versão |
+| GitHub Actions | Integração contínua |
+
+---
+
+## 📂 Estrutura do projeto
 
 ```text
 DataVision/
+│
 ├── benchmarks/
-│   ├── __init__.py
-│   └── benchmark_analysis.py # comparação reproduzível de desempenho
+│   └── benchmark_analysis.py
+│
 ├── dashboard/
 │   └── app.py
+│
 ├── data/
-│   ├── raw/                 # vendas.csv e vendas_teste.csv
-│   ├── processed/           # CSV processado, criado na execução
-│   └── reports/             # CSVs, Excel e gráficos gerados
-├── database/                # arquivo SQLite criado na execução
+│   ├── raw/
+│   ├── processed/
+│   └── reports/
+│
+├── database/
+│
 ├── docs/
-│   └── images/              # prévias dos gráficos para esta documentação
+│   └── images/
+│
 ├── src/
-│   ├── __init__.py
-│   ├── main.py              # execução integrada do pipeline
-│   ├── data_loader.py       # importação e validação do esquema
-│   ├── data_cleaner.py      # diagnóstico, limpeza e triagem
-│   ├── sales_analysis.py    # indicadores e agregações comerciais
-│   ├── visualization.py     # gráficos Matplotlib e Seaborn
-│   ├── reports.py           # exportação CSV e Excel
-│   ├── formatting.py        # apresentação de valores em pt-BR
-│   ├── export_safety.py     # proteção dos dados exportados
-│   └── database.py          # persistência e consultas SQLite
-├── tests/                   # testes Pytest
+│   ├── main.py
+│   ├── data_loader.py
+│   ├── data_cleaner.py
+│   ├── sales_analysis.py
+│   ├── visualization.py
+│   ├── reports.py
+│   ├── formatting.py
+│   ├── export_safety.py
+│   └── database.py
+│
+├── tests/
 ├── requirements.txt
-├── .gitattributes
-└── .gitignore
+├── .gitignore
+└── .gitattributes
 ```
 
-Os arquivos em `data/raw/` são entradas. O pipeline não os sobrescreve. As saídas em `data/processed/`, `data/reports/` e `database/` são recriadas localmente e ignoradas pelo Git.
+---
 
-## Instalação
+## ⚙️ Instalação
 
-Abra um terminal na pasta `DataVision` e crie um ambiente virtual:
+### 1. Clone o repositório
 
-```powershell
+```bash
+git clone https://github.com/gust4-sz/Projeto-Data-Vision-100-feito-por-ia.git
+```
+
+### 2. Acesse o projeto
+
+```bash
+cd "Projeto-Data-Vision-100-feito-por-ia/DATA VISION/DataVision"
+```
+
+### 3. Crie um ambiente virtual
+
+```bash
 python -m venv venv
 ```
 
-Ative-o no Windows e instale as dependências:
+### 4. Ative o ambiente virtual
+
+Windows PowerShell:
 
 ```powershell
 .\venv\Scripts\Activate.ps1
+```
+
+Linux ou macOS:
+
+```bash
+source venv/bin/activate
+```
+
+### 5. Instale as dependências
+
+```bash
 python -m pip install -r requirements.txt
 ```
 
-No macOS ou Linux, use `source venv/bin/activate` para ativar o ambiente.
+---
 
-## Como executar
+## ▶️ Executando o DataVision
 
-Execute o pipeline completo, usando por padrão `data/raw/vendas.csv`:
+### Pipeline de processamento
 
-```powershell
+```bash
 python -m src.main
 ```
 
-Para processar outro arquivo CSV ou XLSX, informe o caminho:
+### Processamento de uma base personalizada
 
-```powershell
+```bash
 python -m src.main data/raw/vendas_teste.csv
 ```
 
-O pipeline grava os registros válidos em `data/processed/vendas_processadas.csv`, as pendências em `data/reports/inconsistencias_vendas.csv`, o relatório Excel e os gráficos em `data/reports/`, e as vendas no banco `database/datavision.db`.
+### Dashboard interativo
 
-Inicie o dashboard interativo com:
-
-```powershell
+```bash
 streamlit run dashboard/app.py
 ```
 
-O dashboard abre inicialmente a base `vendas.csv`. Use o carregador na barra lateral para analisar outro arquivo CSV ou XLSX. As linhas inválidas ficam separadas para investigação e podem ser baixadas.
+Após a inicialização, acesse o endereço apresentado no terminal.
 
-Também é possível executar módulos individualmente:
+Normalmente:
 
-```powershell
-python -m src.data_loader
-python -m src.data_cleaner
-python -m src.sales_analysis
-python -m src.visualization
-python -m src.reports
-python -m src.database
+```text
+http://localhost:8501
 ```
 
-`data_cleaner` usa `vendas_teste.csv` por padrão para demonstrar a limpeza. O pipeline principal usa `vendas.csv`.
+---
 
-## Regras dos indicadores
+## 📐 Indicadores comerciais
 
-- **Faturamento:** quantidade multiplicada pelo preço unitário.
-- **Custo total:** quantidade multiplicada pelo custo unitário.
-- **Lucro bruto:** faturamento menos custo total.
-- **Margem:** lucro bruto dividido pelo faturamento, em percentual.
-- **Ticket médio:** faturamento dividido pelo número de IDs de venda únicos.
-- **Produto mais vendido:** produto com maior soma de unidades.
-- **Categoria mais rentável:** categoria com maior lucro bruto.
-- **Melhor vendedor:** vendedor com maior faturamento.
+| Indicador | Regra de cálculo |
+|---|---|
+| Faturamento | Quantidade × Preço unitário |
+| Custo total | Quantidade × Custo unitário |
+| Lucro bruto | Faturamento − Custo total |
+| Margem de lucro | Lucro bruto ÷ Faturamento × 100 |
+| Ticket médio | Faturamento ÷ Vendas únicas |
+| Produto mais vendido | Maior quantidade de unidades |
+| Categoria mais rentável | Maior lucro bruto |
+| Melhor vendedor | Maior faturamento |
 
-Registros com preço ou custo ausente/inválido, quantidade não positiva, produto ou categoria ausente, data inválida ou ID repetido são enviados para investigação. Vendedor ausente recebe o rótulo `Não Informado`. Duplicatas completas são removidas; IDs repetidos com dados diferentes não são descartados automaticamente.
+---
 
-## Relatórios e banco de dados
+## 🧪 Testes automatizados
 
-O Excel contém as abas `Indicadores`, `Mensal`, `Categorias`, `Produtos`, `Vendedores` e `Vendas`. Os CSVs são exportados em UTF-8 com BOM para facilitar a abertura em planilhas. Textos que poderiam ser interpretados como fórmulas são escapados na cópia exportada; os dados usados pelo pipeline permanecem inalterados.
+O projeto utiliza Pytest para verificar o comportamento dos principais componentes do sistema.
 
-O banco SQLite usa `id_venda` como chave primária. Importar novamente um lote atualiza os registros existentes em vez de duplicá-los; cada importação também fica registrada na tabela `importacoes`.
-
-## Testes
-
-Execute a suíte a partir da pasta do projeto:
-
-```powershell
+```bash
 python -m pytest -q
 ```
 
-Os testes cobrem importação CSV com vírgula ou ponto e vírgula, decimal brasileiro e decimal em ponto, UTF-8/CP1252 e XLSX, validação de esquema, limpeza, cálculos comerciais, exportação CSV/Excel, gráficos, renderização, upload CSV/XLSX, combinação dos filtros, estado sem resultados e erros de esquema no dashboard, persistência/consulta SQLite e execução ponta a ponta em diretórios isolados.
+Os cenários documentados incluem:
 
-O workflow GitHub Actions está na raiz deste repositório e filtra alterações em `DATA VISION/DataVision/`. Ele executa a suíte e o benchmark em Linux e Windows nos eventos de push, pull request e também a cada hora, além de permitir execução manual pela aba Actions.
+- Importação de arquivos.
+- Validação de esquemas.
+- Tratamento de inconsistências.
+- Cálculos comerciais.
+- Persistência em banco de dados.
+- Geração de gráficos.
+- Exportação de relatórios.
+- Filtros do dashboard.
+- Execução integrada do pipeline.
 
-## Benchmark de análise
+---
 
-Compare o fluxo com cálculos separados ao caminho consolidado usando uma base sintética determinística:
+## ⚡ Performance
 
-```powershell
+O DataVision possui um módulo de benchmark destinado à avaliação de desempenho do processamento analítico.
+
+```bash
 python -m benchmarks.benchmark_analysis --rows 50000 --repeat 5
 ```
 
-O script confere se KPIs e agregações são equivalentes antes de medir e apresenta a mediana dos tempos. Na execução local de referência, 50 mil linhas levaram 0,162 s no fluxo repetido e 0,072 s na análise consolidada (redução medida de 55,7%). O resultado varia conforme máquina e ambiente.
+### Resultado de referência documentado
 
-## Melhorias futuras
+| Processamento | Tempo |
+|---|---:|
+| Fluxo com cálculos repetidos | 0,162 s |
+| Análise consolidada | 0,072 s |
+| Redução de tempo | 55,7% |
 
-- Ampliar cenários para arquivos corrompidos e avaliar desempenho com bases maiores.
-- Adicionar logs estruturados e configuração externa para caminhos e regras.
-- Criar comparações de períodos e indicadores de crescimento.
-- Documentar consultas SQL e disponibilizar filtros adicionais no dashboard.
-- Adicionar screenshots do dashboard em execução e instruções para publicação.
+> Os resultados são provenientes de uma execução local de referência e podem variar conforme o hardware, o ambiente e o volume de dados.
+
+---
+
+## 🔐 Segurança e integridade
+
+O projeto contempla mecanismos voltados à qualidade e integridade dos dados:
+
+- Validação de arquivos importados.
+- Preservação das bases originais.
+- Identificação de inconsistências.
+- Controle de duplicidades.
+- Separação de registros inválidos.
+- Proteção contra interpretação de fórmulas em arquivos exportados.
+- Testes automatizados.
+
+O DataVision permanece em desenvolvimento e não deve ser considerado um sistema certificado para ambientes empresariais críticos.
+
+---
+
+## 🔄 Integração contínua
+
+O projeto utiliza GitHub Actions para automatizar verificações de qualidade.
+
+O workflow documentado contempla:
+
+- Execução de testes.
+- Benchmark de desempenho.
+- Verificações em Linux e Windows.
+- Execuções agendadas.
+- Validação de alterações no repositório.
+
+---
+
+## 🗺️ Roadmap
+
+### Fase 01 — Data Engineering
+
+- [x] Importação CSV.
+- [x] Importação Excel.
+- [x] Validação de dados.
+- [x] Tratamento de inconsistências.
+- [x] Pipeline de processamento.
+
+### Fase 02 — Business Intelligence
+
+- [x] Indicadores comerciais.
+- [x] Análise de vendas.
+- [x] Análise de produtos.
+- [x] Ranking de vendedores.
+- [x] Relatórios automatizados.
+
+### Fase 03 — Data Visualization
+
+- [x] Dashboard interativo.
+- [x] Gráficos analíticos.
+- [x] Filtros dinâmicos.
+- [ ] Redesign profissional de UI/UX.
+- [ ] Design System personalizado.
+- [ ] Experiência mobile aprimorada.
+
+### Fase 04 — Database Evolution
+
+- [x] Persistência SQLite.
+- [x] Histórico de importações.
+- [ ] Cadastro contínuo de produtos.
+- [ ] Modelagem relacional avançada.
+- [ ] Avaliação de migração para PostgreSQL.
+- [ ] Controle de estoque.
+
+### Fase 05 — Autonomous Growth Engine
+
+- [ ] Geração automática de produtos.
+- [ ] Simulação contínua de vendas.
+- [ ] Atualização automática de estoques.
+- [ ] Simulação de comportamento comercial.
+- [ ] Agendamento de tarefas.
+- [ ] Monitoramento do crescimento da base.
+
+### Fase 06 — Advanced Analytics
+
+- [ ] Análise preditiva.
+- [ ] Previsão de demanda.
+- [ ] Detecção de anomalias.
+- [ ] Machine Learning.
+- [ ] API REST.
+- [ ] Publicação em ambiente cloud.
+
+---
+
+## 🌐 Visão de futuro
+
+O objetivo de longo prazo é transformar o DataVision em um ecossistema dinâmico de inteligência empresarial.
+
+A plataforma deverá evoluir de uma ferramenta de análise de arquivos para um ambiente capaz de simular operações comerciais, gerar novos registros continuamente e acompanhar o comportamento de uma empresa fictícia ao longo do tempo.
+
+```mermaid
+flowchart LR
+    A[Data Engineering] --> B[Business Intelligence]
+    B --> C[Data Visualization]
+    C --> D[Dynamic Database]
+    D --> E[Autonomous Growth Engine]
+    E --> F[Predictive Analytics]
+```
+
+---
+
+## ⚠️ Aviso
+
+O DataVision é um projeto educacional e experimental.
+
+A Nexus Commerce é uma empresa fictícia utilizada para demonstração de conceitos de análise de dados, desenvolvimento de sistemas e Business Intelligence.
+
+Os resultados apresentados não representam necessariamente operações comerciais reais.
+
+---
+
+## 👨‍💻 Desenvolvedor
+
+**Gustavo Henrique Santana de Souza**
+
+Estudante de Análise e Desenvolvimento de Sistemas.
+
+Áreas de interesse:
+
+- Engenharia de Software
+- Desenvolvimento de Sistemas
+- Python
+- Engenharia de Dados
+- Business Intelligence
+- Inteligência Artificial
+- Cibersegurança
+
+[![GitHub](https://img.shields.io/badge/GitHub-gust4--sz-181717?style=for-the-badge&logo=github)](https://github.com/gust4-sz)
+
+---
+
+<div align="center">
+
+### DATA VISION
+
+**Data. Intelligence. Evolution.**
+
+Desenvolvido com inteligência artificial, experimentação e aprendizado contínuo.
+
+⭐ Se este projeto chamou sua atenção, considere deixar uma estrela no repositório.
+
+</div>
