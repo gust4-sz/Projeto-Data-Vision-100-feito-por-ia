@@ -236,6 +236,7 @@ app = Starlette(routes=[
     Route("/api/bases/{token}", data),
     Route("/api/bases/{token}/analise", dashboard),
     Route("/api/bases/{token}/export/{kind}", export),
+    Route("/dist/{name}", asset),
     Route("/{name}", asset),
 ], middleware=[
     Middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "[::1]"]),

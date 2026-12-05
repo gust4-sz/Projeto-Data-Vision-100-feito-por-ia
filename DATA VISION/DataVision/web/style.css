@@ -35,7 +35,7 @@ h2 { font-size: 1.12rem; letter-spacing: -.02em; }
 .hero { margin-bottom: 1.6rem; }
 .hero p, .panel p { color: var(--muted); }
 .eyebrow { letter-spacing: .15em; color: var(--accent); font-size: .78rem; font-weight: 750; }
-#status { padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 1rem; background: white; }
+#status, #startup { padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 1rem; background: white; }
 #filters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) auto; gap: .7rem; align-items: end; background: white; padding: .9rem; border: 1px solid var(--line); border-radius: 12px; }
 label { display: grid; gap: .3rem; font-size: .88rem; font-weight: 650; }
 .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 1rem 0; gap: .8rem; }

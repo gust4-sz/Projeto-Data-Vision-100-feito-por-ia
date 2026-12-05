@@ -15,7 +15,7 @@ python -m uvicorn src.web:app --host 127.0.0.1 --port 8000
 
 Abra [DataVision no navegador](http://127.0.0.1:8000). Escolha uma base de exemplo ou importe um CSV/XLSX, confira as colunas sugeridas e confirme a importação. O painel cruza filtros de período, categoria, produto e vendedor. Os itens dos rankings também aplicam filtros. CSV e Excel contêm o recorte selecionado, e o download de inconsistências cobre a base inteira.
 
-O site usa HTML, CSS e TypeScript na interface, Python (Starlette) para a API e o SQLite do DataVision para recuperar bases salvas, inclusive as importadas pelo Streamlit. As bases e os arquivos originais ficam no banco local ignorado pelo Git. O servidor destina-se ao uso local e não possui autenticação multiusuário.
+O site usa HTML, CSS e TypeScript na interface, Python (Starlette) para a API e o SQLite do DataVision para recuperar bases salvas, inclusive as importadas pelo Streamlit. As bases e os arquivos originais ficam no banco local ignorado pelo Git. O servidor destina-se ao uso local e não possui autenticação multiusuário. Para usar os dados e os filtros, acesse a porta `8000` servida pelo Uvicorn. O Live Server do VS Code, normalmente na porta `5500`, serve apenas os arquivos estáticos.
 
 ## Prévia
 

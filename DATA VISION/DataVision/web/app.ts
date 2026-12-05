@@ -87,6 +87,7 @@ function query() {
 }
 
 function showBase(id: string, info: Base) {
+  get("startup").hidden = true;
   token = id;
   base = info;
   selectBase.value = id;

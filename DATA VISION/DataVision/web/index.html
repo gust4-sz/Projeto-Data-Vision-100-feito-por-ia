@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Painel de inteligência comercial DataVision">
   <title>DataVision | Nexus Commerce</title>
-  <link rel="stylesheet" href="/style.css">
-  <script type="module" src="/app.js"></script>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./dist/app.js"></script>
 </head>
 <body>
   <aside class="sidebar">
@@ -30,6 +30,7 @@
       <h1>Visão geral de vendas</h1>
       <p>Veja como faturamento, lucro e volume de vendas evoluem no período.</p>
     </header>
+    <p id="startup">Se os dados não carregarem, <a href="http://127.0.0.1:8000/">abra o servidor do DataVision</a>. A prévia do Live Server exibe apenas a interface.</p>
     <p id="status" role="status" hidden></p>
     <form id="filters" aria-label="Filtros do painel">
       <label>De<input id="start" type="date"></label>
