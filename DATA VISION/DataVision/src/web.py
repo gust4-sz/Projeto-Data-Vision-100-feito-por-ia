@@ -22,6 +22,7 @@ from .data_loader import carregar_dados, carregar_upload_bruto
 from .data_mapping import CAMPOS_EXIBICAO, IGNORAR_COLUNA, mapear_para_vendas, sugerir_mapeamento
 from .database import consultar_base, consultar_bases, consultar_metadados_base, consultar_pendencias_base, salvar_base
 from .export_safety import proteger_dados_para_planilha
+from .growth.api import routes as growth_routes
 from .reports import gerar_excel_em_memoria
 from .sales_analysis import analisar_vendas
 
@@ -207,7 +208,8 @@ def export(request):
 
 def asset(request):
     name = request.path_params.get("name", "index.html")
-    path = {"index.html": WEB / "index.html", "style.css": WEB / "style.css", "app.js": WEB / "dist" / "app.js"}.get(name)
+    path = {"index.html": WEB / "index.html", "style.css": WEB / "style.css",
+            "app.js": WEB / "dist" / "app.js", "admin.js": WEB / "dist" / "admin.js"}.get(name)
     if path is None or not path.is_file():
         raise HTTPException(404, "Arquivo indisponível. Compile o frontend com npm run build.")
     return FileResponse(path)
@@ -233,6 +235,7 @@ app = Starlette(routes=[
     Route("/", asset),
     Route("/api/import", upload, methods=["POST"]),
     Route("/api/bases", bases),
+    *growth_routes,
     Route("/api/bases/{token}", data),
     Route("/api/bases/{token}/analise", dashboard),
     Route("/api/bases/{token}/export/{kind}", export),

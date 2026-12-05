@@ -17,7 +17,25 @@ Abra [DataVision no navegador](http://127.0.0.1:8000). Escolha uma base de exemp
 
 O site usa HTML, CSS e TypeScript na interface, Python (Starlette) para a API e o SQLite do DataVision para recuperar bases salvas, inclusive as importadas pelo Streamlit. As bases e os arquivos originais ficam no banco local ignorado pelo Git. O servidor destina-se ao uso local e não possui autenticação multiusuário. Para usar os dados e os filtros, acesse a porta `8000` servida pelo Uvicorn. O Live Server do VS Code, normalmente na porta `5500`, serve apenas os arquivos estáticos.
 
-## Prévia
+## Base operacional e geração contínua
+
+A opção **Base operacional** usa um banco independente para catálogo, estoque, vendas e simulação. PostgreSQL é recomendado para operação contínua. Sem `DATAVISION_DATABASE_URL`, o DataVision usa `database/growth.sqlite3` para execução local.
+
+```powershell
+python -m pip install -r requirements.txt
+python -m alembic upgrade head
+npm ci
+npm run build
+python -m uvicorn src.web:app --host 127.0.0.1 --port 8000
+```
+
+Para usar PostgreSQL, defina `POSTGRES_PASSWORD` e execute `docker compose up -d postgres`. Configure `DATAVISION_DATABASE_URL` no ambiente da aplicação, do worker e dos comandos de manutenção antes de executar o Alembic. Veja o formato em [.env.example](.env.example). Em PowerShell, defina as variáveis com `$env:NOME = "valor"`. Se preferir usar um arquivo `.env` para o Docker Compose, carregue as variáveis Python no ambiente ou use o mecanismo de segredos da sua infraestrutura.
+
+Configure `DATAVISION_ADMIN_TOKEN` antes de iniciar o servidor para habilitar **Gestão**. Gere um segredo local com `python -c "import secrets; print(secrets.token_urlsafe(32))"` e informe o mesmo token ao acessar a área administrativa. O agendamento começa pausado. Inicie `python -m src.growth.simulation` em outro processo e ative a automação no painel para permitir lotes recorrentes.
+
+Use `python -m scripts.migrate_csv data/raw/vendas.csv --namespace demonstracao` para migrar a amostra explicitamente, ou importe o CSV canônico em **Gestão**. Os arquivos originais e as bases legadas continuam disponíveis. A [documentação do Growth Engine](docs/growth-engine.md) contém diagnóstico, diagrama, rotas, estratégia de migração, backup e limites. Para rodar os testes da API, instale também `requirements-dev.txt`.
+
+## Gráficos do pipeline legado
 
 Os gráficos abaixo foram gerados pelo pipeline com os dados de exemplo incluídos no projeto.
 

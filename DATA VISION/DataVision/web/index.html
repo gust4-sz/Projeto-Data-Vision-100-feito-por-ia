@@ -7,74 +7,143 @@
   <title>DataVision | Nexus Commerce</title>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./dist/app.js"></script>
+  <script type="module" src="./dist/admin.js"></script>
 </head>
 <body>
+  <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-brand" viewBox="0 0 24 24"><path d="M3 17 8 11l4 3 7-9M14 5h5v5M3 21h18"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v16h16M8 15l4-4 3 2 5-6"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12 4 7.5M12 12v9M8 5.25l8 4.5"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m2-15a3 3 0 0 1 0 6m1 3a4 4 0 0 1 3 4v2"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H5V3h2Zm7 0v6h5M8 13h8m-8 4h8"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M4 15v5h16v-5"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10m-7 6h4"/></symbol>
+    <symbol id="i-money" viewBox="0 0 24 24"><path d="M12 2v20m5-16H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H7"/></symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l1 13H4L5 8Zm4 2V6a3 3 0 0 1 6 0v4"/></symbol>
+    <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4V7Zm10 2v1m0 4v1"/></symbol>
+    <symbol id="i-percent" viewBox="0 0 24 24"><path d="m5 19 14-14"/><circle cx="7" cy="7" r="2"/><circle cx="17" cy="17" r="2"/></symbol>
+  </svg>
+  <a class="skip-link" href="#visao">Ir para o conteúdo</a>
   <aside class="sidebar">
-    <a class="brand" href="/"><span class="brand-icon" aria-hidden="true">▥</span><span>DataVision<small>NEXUS COMMERCE</small></span></a>
+    <a class="brand" href="#visao"><span class="brand-icon"><svg class="icon" aria-hidden="true"><use href="#i-brand"/></svg></span><span>DataVision<small>Nexus Commerce</small></span></a>
     <nav aria-label="Painel">
-      <a href="#visao" aria-current="location"><span aria-hidden="true">◫</span> Visão geral</a>
-      <a href="#desempenho"><span aria-hidden="true">◴</span> Desempenho</a>
-      <a href="#vendas"><span aria-hidden="true">▤</span> Vendas e relatórios</a>
+      <a href="#visao" aria-current="location"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg> Visão geral</a>
+      <a href="#desempenho"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg> Análise de vendas</a>
+      <a href="#painel-produtos"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg> Produtos</a>
+      <a href="#painel-vendedores"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg> Vendedores</a>
+      <a href="#vendas"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg> Relatórios</a>
+      <a href="#gestao"><svg class="icon" aria-hidden="true"><use href="#i-filter"/></svg> Gestão</a>
     </nav>
     <div class="source">
       <label for="base">Base de dados</label>
-      <select id="base"><option value="demo">Vendas de demonstração</option><option value="test">Base de teste</option></select>
-      <button type="button" id="import-open">Importar CSV ou Excel</button>
+      <select id="base"><option value="demo">Vendas de demonstração</option><option value="test">Base de teste</option><option value="growth">Base operacional</option></select>
       <p id="quality"></p>
       <a id="issues" hidden>Baixar inconsistências</a>
     </div>
   </aside>
-  <main id="visao">
+  <main id="visao" tabindex="-1">
     <header class="hero">
-      <div class="eyebrow">INTELIGÊNCIA COMERCIAL</div>
-      <h1>Visão geral de vendas</h1>
-      <p>Veja como faturamento, lucro e volume de vendas evoluem no período.</p>
+      <div>
+        <div class="eyebrow">Inteligência comercial</div>
+        <h1>Visão geral de vendas</h1>
+        <p>Acompanhe receita, rentabilidade e desempenho comercial.</p>
+      </div>
+      <button type="button" id="import-open" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg> Importar CSV ou Excel</button>
     </header>
     <p id="startup">Se os dados não carregarem, <a href="http://127.0.0.1:8000/">abra o servidor do DataVision</a>. A prévia do Live Server exibe apenas a interface.</p>
     <p id="status" role="status" hidden></p>
-    <form id="filters" aria-label="Filtros do painel">
+    <form id="filters" aria-labelledby="filters-title">
+      <h2 id="filters-title"><svg class="icon" aria-hidden="true"><use href="#i-filter"/></svg> Filtros de vendas</h2>
       <label>De<input id="start" type="date"></label>
       <label>Até<input id="end" type="date"></label>
       <label>Categoria<select id="categoria"></select></label>
       <label>Produto<select id="produto"></select></label>
       <label>Vendedor<select id="vendedor"></select></label>
+      <label id="source-filter" hidden>Origem<select id="sale-source"><option value="">Todas</option><option value="historical">Histórico</option><option value="manual">Manual</option><option value="simulation">Simulação</option></select></label>
       <button type="button" id="reset">Limpar</button>
     </form>
-    <section id="metrics" class="metrics" aria-label="Indicadores comerciais"></section>
-    <section id="desempenho" class="charts" aria-label="Desempenho comercial">
+    <section class="indicators" aria-labelledby="indicators-title">
+      <h2 id="indicators-title">Indicadores comerciais</h2>
+      <p id="growth-updated" class="growth-updated" hidden></p>
+      <div id="metrics" class="metrics"></div>
+    </section>
+    <section id="desempenho" class="charts" aria-label="Desempenho comercial" tabindex="-1">
       <article class="panel trend">
-        <h2>Evolução mensal</h2>
-        <p id="legend"></p>
-        <canvas id="chart" role="img" aria-describedby="legend"></canvas>
-        <details><summary>Ver valores por mês</summary><div id="monthly" class="table-wrap"></div></details>
+        <div class="trend-header"><h2 id="trend-title">Evolução mensal</h2><p id="legend"></p></div>
+        <canvas id="chart" role="img" aria-labelledby="trend-title" aria-describedby="legend" hidden></canvas>
+        <details><summary>Ver valores por mês</summary><div id="monthly" class="table-wrap" role="region" aria-label="Valores mensais" tabindex="0"></div></details>
       </article>
-      <article class="panel">
+      <article class="panel category-panel">
         <h2>Categorias</h2>
         <p id="category-label"></p>
         <div id="categories" class="ranking"></div>
       </article>
-      <article class="panel">
+      <article class="panel" id="painel-produtos" tabindex="-1">
         <h2>Produtos</h2>
         <p id="product-label"></p>
         <div id="products" class="ranking"></div>
       </article>
-      <article class="panel">
+      <article class="panel" id="painel-vendedores" tabindex="-1">
         <h2>Vendedores</h2>
         <p>Ordenados por faturamento</p>
         <div id="sellers" class="ranking"></div>
       </article>
+      <article class="panel" id="growth-low-panel" hidden>
+        <h2>Produtos com menor saída</h2>
+        <p>Ordenados pelas unidades vendidas no recorte</p>
+        <div id="growth-low-products" class="ranking"></div>
+      </article>
     </section>
-    <section id="vendas" class="panel sales">
+    <section id="gestao" class="panel sales" tabindex="-1" aria-labelledby="growth-admin-title">
+      <h2 id="growth-admin-title">Gestão da base operacional</h2>
+      <form id="growth-login" class="growth-form">
+        <label>Token administrativo<input name="token" type="password" required autocomplete="off" minlength="32"></label>
+        <div class="actions"><button class="primary">Entrar</button></div>
+      </form>
+      <p id="growth-admin-status" role="status" aria-live="polite"></p>
+      <div id="growth-admin" hidden>
+        <div class="actions">
+          <button type="button" id="growth-run">Executar simulação</button>
+          <button type="button" id="growth-enable">Ativar automação</button>
+          <button type="button" id="growth-stop">Pausar automação</button>
+          <button type="button" id="growth-signout">Sair</button>
+        </div>
+        <div id="growth-health" class="growth-health"></div>
+        <details><summary>Configurar simulação</summary><form id="growth-settings" class="growth-form"></form></details>
+        <details><summary>Cadastro, vendas e estoque</summary>
+          <label class="growth-control">Operação<select id="growth-operation"></select></label>
+          <form id="growth-operation-form" class="growth-form"></form>
+        </details>
+        <details><summary>Importar histórico CSV</summary>
+          <form id="growth-import" class="growth-form">
+            <label>Origem estável<input name="namespace" required pattern="[A-Za-z0-9_\-]+" maxlength="80"></label>
+            <label>Arquivo CSV<input name="file" required type="file" accept=".csv"></label>
+            <div class="actions"><button class="primary">Importar histórico</button></div>
+          </form>
+        </details>
+        <details><summary>Consultar registros, históricos e logs</summary>
+          <div class="growth-form">
+            <label>Registros<select id="growth-resource"></select></label>
+            <label>ID para detalhes<input id="growth-record" type="number" min="1"></label>
+            <div class="actions"><button type="button" id="growth-record-open">Ver detalhes</button></div>
+          </div>
+          <div id="growth-records" class="table-wrap" tabindex="0" role="region" aria-label="Registros operacionais"></div>
+          <div class="pagination"><button type="button" id="growth-previous">Anterior</button><span id="growth-page"></span><button type="button" id="growth-next">Próxima</button></div>
+        </details>
+      </div>
+    </section>
+    <section id="vendas" class="panel sales" tabindex="-1">
       <header><div><h2>Vendas no período</h2><p id="count"></p></div>
         <div class="actions"><a id="csv">Baixar CSV</a><a id="xlsx">Baixar Excel</a></div>
       </header>
-      <div id="sales-table" class="table-wrap"></div>
+      <div id="sales-table" class="table-wrap" role="region" aria-label="Tabela de vendas" tabindex="0"></div>
       <div class="pagination"><button id="previous" type="button">Anterior</button><span id="page"></span><button id="next" type="button">Próxima</button></div>
     </section>
   </main>
-  <dialog id="import-dialog">
+  <dialog id="import-dialog" aria-labelledby="import-title">
     <form id="import-form">
-      <h2>Importar base de vendas</h2>
+      <h2 id="import-title">Importar base de vendas</h2>
       <label>Arquivo CSV ou XLSX<input type="file" id="file" accept=".csv,.xlsx" required></label>
       <p id="import-status" role="status"></p>
       <div id="mapping"></div>

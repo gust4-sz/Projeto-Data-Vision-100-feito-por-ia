@@ -18,9 +18,14 @@ data/reports/*
 !data/reports/.gitkeep
 database/*.db
 database/*.sqlite3
+database/*.sqlite3-wal
+database/*.sqlite3-shm
 database/*.db-wal
 database/*.db-shm
 
 # Frontend Node.js
 node_modules/
 web/dist/
+
+# Backups locais da base operacional
+backups/
