@@ -2,6 +2,21 @@
 
 **DataVision** é uma plataforma local de Business Intelligence para a empresa demonstrativa **Nexus Commerce**. Ela permite importar bases CSV e Excel, mapear colunas sem programar, investigar problemas de qualidade, explorar indicadores e exportar relatórios interativos.
 
+## Site interativo
+
+Na pasta `DataVision`, com o ambiente Python ativo e o Node.js instalado, execute:
+
+```bash
+python -m pip install -r requirements.txt
+npm ci
+npm run build
+python -m uvicorn src.web:app --host 127.0.0.1 --port 8000
+```
+
+Abra [DataVision no navegador](http://127.0.0.1:8000). Escolha uma base de exemplo ou importe um CSV/XLSX, confira as colunas sugeridas e confirme a importação. O painel cruza filtros de período, categoria, produto e vendedor. Os itens dos rankings também aplicam filtros. CSV e Excel contêm o recorte selecionado, e o download de inconsistências cobre a base inteira.
+
+O site usa HTML, CSS e TypeScript na interface, Python (Starlette) para a API e o SQLite do DataVision para recuperar bases salvas, inclusive as importadas pelo Streamlit. As bases e os arquivos originais ficam no banco local ignorado pelo Git. O servidor destina-se ao uso local e não possui autenticação multiusuário.
+
 ## Prévia
 
 Os gráficos abaixo foram gerados pelo pipeline com os dados de exemplo incluídos no projeto.
@@ -35,12 +50,12 @@ Os gráficos abaixo foram gerados pelo pipeline com os dados de exemplo incluíd
 - Exportação de dados e indicadores para CSV e geração de relatório Excel com abas temáticas.
 - Dashboard multipágina com visão geral, análise de vendas, produtos, categorias, vendedores, evolução temporal, Central de Dados, relatórios e ajuda.
 - Filtros, pesquisas e exportações CSV/Excel alinhados à base e ao período selecionados.
-- Importação CSV/Excel com prévia e mapeamento de colunas; arquivos originais (até 50 MB), bases, pendências e duplicatas removidas ficam rastreáveis no SQLite.
+- Importação CSV/Excel com prévia e mapeamento; arquivos limitados a 50 MB, 100 mil registros, 100 colunas, 256 caracteres por cabeçalho e 2 milhões de células. XLSX tem até 100 MB descompactados, taxa de expansão máxima 100:1 e leitura XML protegida por `defusedxml`.
 - Gráficos interativos Plotly; os gráficos do Streamlit servem como alternativa se a biblioteca não estiver disponível.
 - Armazenamento e consulta de vendas no SQLite com chave única por base e venda, histórico de importações e pendências associadas.
 - Insights descrevem resultados calculados e explicitam quando custos, quantidades ou histórico são insuficientes para uma métrica.
 
-Os arquivos enviados são limitados a 50 MB e uma cópia original é mantida no SQLite junto à base processada. Esta versão não gera PDF.
+Os arquivos enviados são limitados a 50 MB e uma cópia original é mantida no SQLite junto à base processada. Os limites de linhas, colunas e células reduzem o consumo excessivo durante a leitura. Esta versão não gera PDF.
 
 ## Segurança
 
@@ -48,7 +63,7 @@ O DataVision permanece uma aplicação local de demonstração e não deve ser d
 
 ## Tecnologias
 
-Python 3, Pandas, NumPy, Matplotlib, Seaborn, OpenPyXL, Streamlit, SQLite e Pytest.
+Python 3, Pandas, NumPy, Matplotlib, Seaborn, OpenPyXL, defusedxml, Streamlit, SQLite e Pytest.
 
 O ambiente validado usa Python 3.14.8; as dependências diretas estão fixadas em `requirements.txt` para reproduzir essa configuração.
 

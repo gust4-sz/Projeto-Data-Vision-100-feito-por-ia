@@ -1,0 +1,393 @@
+export {};
+
+type Dimension = "categoria" | "produto" | "vendedor";
+type Row = Record<string, string | number | null>;
+interface Base {
+  filters: Record<Dimension, string[]>;
+  start: string;
+  end: string;
+  sourceRows: number;
+  validRows: number;
+  issues: number;
+  costs: boolean;
+  units: boolean;
+}
+interface Analysis {
+  count: number;
+  page: number;
+  sales: Row[];
+  metrics: Row;
+  groups: Partial<Record<"mensal" | "categorias" | "produtos" | "vendedores", Row[]>>;
+}
+interface Preview {
+  columns: string[];
+  fields: Record<string, string>;
+  mapping: Record<string, string>;
+}
+
+const dimensions: Dimension[] = ["categoria", "produto", "vendedor"];
+const pageSize = 25;
+const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const integer = new Intl.NumberFormat("pt-BR");
+const percentage = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+const selectBase = get<HTMLSelectElement>("base");
+const start = get<HTMLInputElement>("start");
+const end = get<HTMLInputElement>("end");
+const status = get("status");
+const chart = get<HTMLCanvasElement>("chart");
+const dialog = get<HTMLDialogElement>("import-dialog");
+const form = get<HTMLFormElement>("import-form");
+const fileInput = get<HTMLInputElement>("file");
+const mappingContainer = get("mapping");
+const submit = get<HTMLButtonElement>("import-submit");
+const importStatus = get("import-status");
+let base: Base | undefined;
+let token = "";
+let currentPage = 1;
+let requestVersion = 0;
+let drawRows: Row[] = [];
+
+function get<T extends HTMLElement = HTMLElement>(id: string): T {
+  const node = document.getElementById(id);
+  if (!node) throw new Error("Elemento ausente: " + id);
+  return node as T;
+}
+
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = ""): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+async function api<T>(url: string, options?: RequestInit): Promise<T> {
+  const response = await fetch(url, options);
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.error ?? "Não foi possível consultar o DataVision.");
+  }
+  return response.json() as Promise<T>;
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : "Ocorreu um erro inesperado.";
+}
+
+function announce(text = "") {
+  status.textContent = text;
+  status.hidden = !text;
+}
+
+function query() {
+  const params = new URLSearchParams();
+  for (const key of ["start", "end", ...dimensions]) {
+    const value = get<HTMLInputElement | HTMLSelectElement>(key).value;
+    if (value) params.set(key, value);
+  }
+  return params;
+}
+
+function showBase(id: string, info: Base) {
+  token = id;
+  base = info;
+  selectBase.value = id;
+  start.value = info.start;
+  end.value = info.end;
+  for (const key of dimensions) {
+    const choices = document.createDocumentFragment();
+    choices.append(new Option("Todos", ""));
+    for (const value of info.filters[key]) choices.append(new Option(value, value));
+    get<HTMLSelectElement>(key).replaceChildren(choices);
+  }
+  const duplicates = info.sourceRows - info.validRows - info.issues;
+  get("quality").textContent = [
+    `${integer.format(info.validRows)} vendas válidas`,
+    `${integer.format(info.issues)} pendências`,
+    ...(duplicates ? [`${integer.format(duplicates)} duplicatas removidas`] : []),
+  ].join(" · ");
+  const issues = get<HTMLAnchorElement>("issues");
+  issues.hidden = !info.issues;
+  issues.href = `/api/bases/${id}/export/pendencias`;
+  void refresh();
+}
+
+async function loadBase(id: string) {
+  const version = ++requestVersion;
+  announce("Carregando base de vendas…");
+  try {
+    const info = await api<Base>(`/api/bases/${id}`);
+    if (version === requestVersion) showBase(id, info);
+  } catch (error) {
+    if (version === requestVersion) {
+      selectBase.value = token || "demo";
+      announce(message(error));
+    }
+  }
+}
+
+async function refresh(page = 1) {
+  if (!base || selectBase.value !== token) return;
+  const version = ++requestVersion;
+  for (const id of ["csv", "xlsx"]) get(id).hidden = true;
+  for (const id of ["previous", "next"]) get<HTMLButtonElement>(id).disabled = true;
+  if (start.value && end.value && start.value > end.value) {
+    announce("Escolha uma data inicial anterior ou igual à data final.");
+    return;
+  }
+  const params = query();
+  params.set("page", String(page));
+  announce("Atualizando indicadores…");
+  try {
+    const analysis = await api<Analysis>(`/api/bases/${token}/analise?${params}`);
+    if (version === requestVersion) {
+      render(analysis, base);
+      announce(analysis.count ? "" : "Nenhuma venda corresponde a este recorte.");
+    }
+  } catch (error) {
+    if (version === requestVersion) announce(message(error));
+  }
+}
+
+function format(value: Row[string] | undefined, formatter: Intl.NumberFormat) {
+  return typeof value === "number" ? formatter.format(value) : "—";
+}
+
+function render(data: Analysis, info: Base) {
+  const metricList: [string, string][] = [
+    ["Faturamento", format(data.metrics.faturamento_total, currency)],
+    ["Transações", integer.format(data.count)],
+    ["Ticket médio", format(data.metrics.ticket_medio, currency)],
+  ];
+  if (info.costs) {
+    metricList.push(
+      ["Custo total", format(data.metrics.custo_total, currency)],
+      ["Lucro bruto", format(data.metrics.lucro_bruto, currency)],
+      ["Margem bruta", typeof data.metrics.margem_lucro_pct === "number"
+        ? percentage.format(data.metrics.margem_lucro_pct) + "%" : "—"],
+    );
+  }
+  if (info.units) metricList.push(["Unidades vendidas", format(data.metrics.unidades_vendidas, integer)]);
+  get("metrics").replaceChildren(...metricList.map(([label, value]) => {
+    const card = element("article");
+    card.className = "metric";
+    card.append(element("span", label), element("strong", value));
+    return card;
+  }));
+
+  drawRows = data.groups.mensal ?? [];
+  drawChart(drawRows, info.costs);
+  const monthly: Column[] = [["mes", "Mês"], ["faturamento", "Faturamento", currency]];
+  if (info.costs) monthly.push(["custo_total", "Custo", currency], ["lucro_bruto", "Lucro", currency]);
+  table("monthly", drawRows, monthly);
+
+  get("category-label").textContent = info.costs ? "Ordenadas por lucro bruto" : "Ordenadas por faturamento";
+  get("product-label").textContent = info.units ? "Ordenados por unidades vendidas" : "Ordenados por faturamento";
+  ranking("categories", data.groups.categorias ?? [], "categoria", info.costs ? "lucro_bruto" : "faturamento", currency);
+  ranking("products", data.groups.produtos ?? [], "produto", info.units ? "unidades_vendidas" : "faturamento", info.units ? integer : currency);
+  ranking("sellers", data.groups.vendedores ?? [], "vendedor", "faturamento", currency);
+
+  const columns: Column[] = [
+    ["id_venda", "Venda"], ["data", "Data"], ["produto", "Produto"],
+    ["categoria", "Categoria"], ["vendedor", "Vendedor"], ["faturamento", "Faturamento", currency],
+  ];
+  if (info.units) columns.push(["quantidade", "Unidades", integer]);
+  if (info.costs) columns.push(["custo_total", "Custo", currency], ["lucro_bruto", "Lucro", currency]);
+  table("sales-table", data.sales, columns);
+  get("count").textContent = `${integer.format(data.count)} registros`;
+  currentPage = data.page;
+  const pages = Math.max(1, Math.ceil(data.count / pageSize));
+  get("page").textContent = `Página ${currentPage} de ${pages}`;
+  get<HTMLButtonElement>("previous").disabled = currentPage <= 1;
+  get<HTMLButtonElement>("next").disabled = currentPage >= pages;
+  for (const kind of ["csv", "xlsx"]) {
+    const link = get<HTMLAnchorElement>(kind);
+    link.href = `/api/bases/${token}/export/${kind}?${query()}`;
+    link.hidden = !data.count;
+  }
+}
+
+type Column = [key: string, title: string, formatter?: Intl.NumberFormat];
+
+function table(id: string, rows: Row[], columns: Column[]) {
+  const container = get(id);
+  if (!rows.length) {
+    container.replaceChildren(element("p", "Sem registros no período."));
+    return;
+  }
+  const grid = element("table");
+  const header = grid.createTHead().insertRow();
+  for (const [, title] of columns) {
+    const cell = element("th", title);
+    cell.scope = "col";
+    header.append(cell);
+  }
+  const body = grid.createTBody();
+  for (const row of rows) {
+    const line = body.insertRow();
+    for (const [key, , formatter] of columns) {
+      const value = row[key];
+      line.insertCell().textContent = formatter ? format(value, formatter)
+        : key === "data" ? String(value).slice(0, 10).split("-").reverse().join("/")
+        : String(value ?? "—");
+    }
+  }
+  container.replaceChildren(grid);
+}
+
+function ranking(id: string, rows: Row[], dimension: Dimension, metric: string, formatter: Intl.NumberFormat) {
+  const maximum = Math.max(1, ...rows.map(row => Math.abs(Number(row[metric]))));
+  get(id).replaceChildren(...(rows.length ? rows.map(row => {
+    const name = String(row[dimension]);
+    const bar = element("meter");
+    bar.max = maximum;
+    bar.value = Math.abs(Number(row[metric]));
+    bar.hidden = Number(row[metric]) < 0;
+    bar.setAttribute("aria-hidden", "true");
+    const button = element("button", name);
+    button.type = "button";
+    button.title = `Filtrar por ${name}`;
+    button.onclick = () => {
+      get<HTMLSelectElement>(dimension).value = name;
+      void refresh();
+    };
+    const item = element("div");
+    item.className = "rank";
+    item.append(button, element("span", format(row[metric], formatter)), bar);
+    return item;
+  }) : [element("p", "Sem dados no período.")]));
+}
+
+function drawChart(rows: Row[], costs: boolean) {
+  chart.hidden = !rows.length;
+  const context = chart.getContext("2d");
+  if (!context) return;
+  const width = chart.clientWidth;
+  const height = chart.clientHeight;
+  const scale = window.devicePixelRatio || 1;
+  chart.width = width * scale;
+  chart.height = height * scale;
+  context.scale(scale, scale);
+  context.font = "12px system-ui";
+  const legend = get("legend");
+
+  legend.textContent = rows.length
+    ? costs ? "Azul: faturamento · Verde: custos" : "Azul: faturamento"
+    : "Sem dados no período.";
+  if (!rows.length || !width) return;
+
+  const series = costs ? [["faturamento", "#174fbd"], ["custo_total", "#087b72"]]
+    : [["faturamento", "#174fbd"]];
+  const maximum = rows.reduce((top, row) => Math.max(top, Number(row.faturamento), Number(row.custo_total ?? 0)), 1);
+  const padding = 65;
+  const plotWidth = Math.max(1, width - padding - 12);
+  const bottom = height - 28;
+  const x = (index: number) => rows.length === 1 ? padding + plotWidth / 2 : padding + plotWidth * index / (rows.length - 1);
+  const y = (fraction: number) => bottom - fraction * (bottom - 12);
+  const compact = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
+  context.fillStyle = "#526176";
+  context.strokeStyle = "#dbe4ed";
+  for (let tick = 0; tick <= 4; tick++) {
+    const level = y(tick / 4);
+    context.beginPath();
+    context.moveTo(padding, level);
+    context.lineTo(width - 12, level);
+    context.stroke();
+    context.fillText("R$ " + compact.format(maximum * (tick / 4)), 0, level + 4, padding - 5);
+  }
+  context.textAlign = "center";
+  const step = Math.max(1, Math.ceil(rows.length / Math.max(1, Math.floor(plotWidth / 57))));
+  rows.forEach((row, index) => {
+    if (index % step === 0) context.fillText(String(row.mes).split("-").reverse().join("/"), x(index), height - 7);
+  });
+  for (const [key, color] of series) {
+    context.strokeStyle = color;
+    context.fillStyle = color;
+    context.lineWidth = 2;
+    context.beginPath();
+    rows.forEach((row, index) => {
+      const level = y(Number(row[key]) / maximum);
+      if (index === 0) context.moveTo(x(index), level);
+      else context.lineTo(x(index), level);
+    });
+    context.stroke();
+    if (rows.length <= 16) rows.forEach((row, index) => {
+      context.beginPath();
+      context.arc(x(index), y(Number(row[key]) / maximum), 3, 0, 2 * Math.PI);
+      context.fill();
+    });
+  }
+}
+
+function resetImport() {
+  mappingContainer.replaceChildren();
+  importStatus.textContent = "";
+  submit.textContent = "Ler colunas";
+}
+
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  const file = fileInput.files?.[0];
+  if (!file) return;
+  const mappings = [...mappingContainer.querySelectorAll("select")];
+  const params = new URLSearchParams({ name: file.name });
+  const options = { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file };
+  if (mappings.length) params.set("mapping", JSON.stringify(Object.fromEntries(mappings.map(field => [field.name, field.value]))));
+  else params.set("preview", "1");
+  submit.disabled = true;
+  fileInput.disabled = true;
+  get<HTMLButtonElement>("cancel").disabled = true;
+  importStatus.textContent = "Lendo o arquivo…";
+  try {
+    if (!mappings.length) {
+      const preview = await api<Preview>(`/api/import?${params}`, options);
+      const fields = Object.entries(preview.fields).map(([key, title]) => {
+        const label = element("label", title);
+        const select = element("select");
+        select.name = key;
+        select.append(new Option("Não usar", "— Não usar —"), ...preview.columns.map(column => new Option(column, column)));
+        select.value = preview.mapping[key];
+        label.append(select);
+        return label;
+      });
+      mappingContainer.replaceChildren(...fields);
+      importStatus.textContent = "Confira as associações de colunas antes de importar.";
+      submit.textContent = "Importar base";
+      mappingContainer.querySelector("select")?.focus();
+    } else {
+      const info = await api<Base & { token: string }>(`/api/import?${params}`, options);
+      const option = new Option(file.name, info.token);
+      selectBase.append(option);
+      showBase(info.token, info);
+      dialog.close();
+    }
+  } catch (error) {
+    importStatus.textContent = message(error);
+  } finally {
+    submit.disabled = false;
+    fileInput.disabled = false;
+    get<HTMLButtonElement>("cancel").disabled = false;
+  }
+});
+
+dialog.addEventListener("cancel", event => { if (submit.disabled) event.preventDefault(); });
+fileInput.addEventListener("change", resetImport);
+get("import-open").onclick = () => { form.reset(); resetImport(); dialog.showModal(); };
+get("cancel").onclick = () => dialog.close();
+selectBase.onchange = () => void loadBase(selectBase.value);
+get("filters").addEventListener("change", () => void refresh());
+get("filters").addEventListener("submit", event => event.preventDefault());
+get("reset").onclick = () => { if (base) showBase(token, base); };
+get("previous").onclick = () => void refresh(currentPage - 1);
+get("next").onclick = () => void refresh(currentPage + 1);
+window.addEventListener("resize", () => { if (base) drawChart(drawRows, base.costs); });
+document.querySelectorAll("nav a").forEach(link => link.addEventListener("click", () => {
+  document.querySelector("nav a[aria-current]")?.removeAttribute("aria-current");
+  link.setAttribute("aria-current", "location");
+}));
+void loadBase(selectBase.value);
+void api<{ dataset_id: string; nome: string }[]>("/api/bases").then(saved => {
+  for (const item of saved) {
+    if (![...selectBase.options].some(option => option.value === item.dataset_id)) {
+      selectBase.append(new Option(item.nome, item.dataset_id));
+    }
+  }
+}).catch(error => { get("quality").textContent = message(error); });

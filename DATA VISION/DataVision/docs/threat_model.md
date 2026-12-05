@@ -57,8 +57,8 @@ Escala: probabilidade e impacto de 1 (baixo) a 5 (alto). Prioridade qualitativa:
 | **Tampering:** arquivo ou registro alterado antes/depois do processamento | Integridade de análises e histórico | 3 | 4 | Média | Validação de esquema; transações SQLite; bases isoladas por ID | Controle de proprietário, integridade do original, backup e eventos auditáveis |
 | **Repudiation:** não conseguir atribuir importação, exportação ou mudança a um usuário | Investigação e responsabilização | 4 | 3 | Média | Histórico de importações limitado; sem autoria uniforme | Trilha estruturada com usuário, ação, recurso, horário e resultado, sem segredos |
 | **Information Disclosure:** visitante de rede ou usuário indevido acessar base, pendência ou relatório | Confidencialidade comercial/pessoal | 4 | 5 | Alta antes de rede | App é local; OS controla arquivos; sem ACL dentro da aplicação | Manter fora da rede até authn/authz; autorização no serviço e isolamento por base |
-| **Information Disclosure:** exceção ou log revelar caminho/dados internos | Metadados e informações de operação | 3 | 3 | Média | Alguns erros apresentados no dashboard | Mensagem genérica ao usuário; detalhe técnico em log seguro após implementar auditoria |
-| **Denial of Service:** XLSX compactado ou CSV grande consumir memória/CPU | Disponibilidade da aplicação | 4 | 4 | Alta antes de uploads não confiáveis | Limite de 50 MB e validações de esquema/cabeçalho | Limites de linhas/colunas, expansão/recursos, parser robusto e testes de carga controlados |
+| **Information Disclosure:** exceção ou log revelar caminho/dados internos | Metadados e informações de operação | 3 | 3 | Média | Falhas inesperadas de importação/salvamento mostram mensagem genérica; erros esperados têm mensagens de validação | Revisar os demais módulos e definir logging estruturado que não armazene dados sensíveis |
+| **Denial of Service:** XLSX compactado ou CSV grande consumir memória/CPU | Disponibilidade da aplicação | 4 | 4 | Média, reavaliar antes de rede | Limite de 50 MB, 100 mil registros, 100 colunas, 256 caracteres por cabeçalho e 2 milhões de células; expansão XLSX limitada a 100 MB e taxa 100:1; XML protegido com `defusedxml` | Testar carga nos limites, acompanhar memória/tempo e definir cotas para armazenamento acumulado |
 | **Elevation of Privilege:** interface esconder ação, mas serviço permitir chamada indevida | Dados e administração | 4 | 5 | Alta antes de multiusuário | Sem papéis nem usuários; não há controle de acesso | RBAC no backend; testes negativos em cada caso de uso e por recurso/base |
 | **Tampering / Injection:** valor importado ou filtro manipular query ou exportação | Banco e software de planilha | 2 | 4 | Média | Queries parametrizadas; escape de fórmula na exportação | Testes adversariais de SQL/fórmula e revisão para caracteres de controle/Unicode |
 | **Software supply chain:** pacote ou action comprometido introduzir código | Código e ambiente de CI | 2 | 5 | Média | Dependências diretas fixadas; actions por SHA; token somente leitura | `pip-audit`, scanner estático e monitoramento de dependências no CI |
@@ -77,7 +77,7 @@ Escala: probabilidade e impacto de 1 (baixo) a 5 (alto). Prioridade qualitativa:
 ### Para uploads
 
 - Manter allowlist de extensões e validar conteúdo/esquema.
-- Adicionar limites de linhas e colunas e verificar custo de descompressão do XLSX antes de carregar a planilha completa.
+- Manter limites de linhas, colunas, células e descompressão; validar os valores contra o ambiente de implantação e testar arquivos malformados nos limites.
 - Garantir que nenhum arquivo recebido seja executado.
 - Testar formatos inválidos, cabeçalhos repetidos, conteúdo vazio e arquivos que excedam cada limite.
 - Evitar persistir originais além da finalidade e prazo definidos.

@@ -4,7 +4,7 @@ import streamlit as st
 
 from dashboard.shared import cabecalho_pagina, obter_contexto
 from src.data_cleaner import padronizar_dados, separar_para_investigacao
-from src.data_loader import carregar_upload_bruto
+from src.data_loader import carregar_upload_bruto, normalizar_nome_arquivo_upload
 from src.export_safety import proteger_dados_para_planilha
 from src.database import (
     consultar_base,
@@ -64,9 +64,16 @@ arquivo = st.file_uploader(
 if arquivo is not None:
     conteudo_original = arquivo.getvalue()
     try:
-        bruto = carregar_upload_bruto(arquivo.name, conteudo_original)
-    except Exception as erro:
+        nome_arquivo = normalizar_nome_arquivo_upload(arquivo.name)
+        bruto = carregar_upload_bruto(nome_arquivo, conteudo_original)
+    except ValueError as erro:
         st.error(f"Não foi possível ler o arquivo: {erro}")
+        st.stop()
+    except Exception:
+        st.error(
+            "Não foi possível ler esse arquivo. Confira o formato, o conteúdo "
+            "e os limites de importação."
+        )
         st.stop()
 
     st.success(f"Arquivo lido: {len(bruto)} registros e {len(bruto.columns)} colunas.")
@@ -118,7 +125,7 @@ if arquivo is not None:
         try:
             dataset_id = salvar_base(
                 validos,
-                arquivo.name,
+                nome_arquivo,
                 registros_recebidos=len(bruto),
                 custo_disponivel=custo_disponivel,
                 quantidade_disponivel=quantidade_dados_disponivel,
@@ -126,8 +133,8 @@ if arquivo is not None:
                 pendencias=pendencias,
                 arquivo_original=conteudo_original,
             )
-        except Exception as erro:
-            st.error(f"Os dados foram tratados, mas não puderam ser salvos no SQLite: {erro}")
+        except Exception:
+            st.error("Os dados foram tratados, mas não puderam ser salvos no banco local.")
         else:
             st.session_state["dv_dados_validos"] = validos
             st.session_state["dv_pendencias"] = pendencias
@@ -135,7 +142,7 @@ if arquivo is not None:
             st.session_state["dv_custo_disponivel"] = custo_disponivel
             st.session_state["dv_quantidade_disponivel"] = quantidade_dados_disponivel
             st.session_state["dv_duplicatas_removidas"] = duplicatas_removidas
-            st.session_state["dv_nome_base"] = arquivo.name
+            st.session_state["dv_nome_base"] = nome_arquivo
             st.session_state["dv_dataset_id"] = dataset_id
             st.session_state["dv_base_bruta"] = bruto
             st.session_state["dv_arquivo_original"] = conteudo_original

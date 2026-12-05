@@ -10,8 +10,9 @@ O projeto é uma aplicação Python/Streamlit organizada em módulos. A interfac
 
 Controles já presentes:
 
-- Extensões permitidas CSV/XLSX, limite de 50 MB na interface e verificação do tamanho no carregador.
+- Extensões permitidas CSV/XLSX, nomes de upload normalizados, limite de 50 MB na interface e verificação do tamanho no carregador.
 - Verificação de cabeçalhos vazios ou repetidos e validação do esquema.
+- Limites de linhas, colunas, células, comprimento de cabeçalho, componentes ZIP e expansão de XLSX; `defusedxml` habilitado para a leitura XML do OpenPyXL.
 - Queries SQLite com parâmetros e bases isoladas por `dataset_id`.
 - Escape de textos que poderiam virar fórmulas nos arquivos exportados.
 - Ações do GitHub Actions fixadas por SHA e permissão mínima `contents: read`.
@@ -22,8 +23,8 @@ Lacunas que impedem considerar a aplicação pronta para uso multiusuário ou em
 
 - Não há autenticação, autorização, isolamento por usuário nem propriedade de bases.
 - O SQLite e os arquivos locais não têm criptografia ou política de retenção/exclusão implementada.
-- Não há limite explícito de linhas/colunas nem de expansão de arquivos XLSX compactados.
-- A aplicação pode exibir mensagens vindas diretamente de exceções; elas precisam ser revisadas para evitar revelar caminhos ou detalhes internos.
+- Uploads agora têm limites de tamanho, linhas, colunas, cabeçalhos e células; XLSX tem limite de expansão ZIP e leitura XML com `defusedxml`. Ainda é necessário avaliar esses limites para o perfil de produção e limitar retenção/acúmulo de bases.
+- Erros esperados de leitura são mostrados com mensagens de validação; falhas inesperadas de upload/salvamento mostram texto genérico. Rever as demais mensagens ao adicionar autenticação e auditoria.
 - Não há trilha de auditoria de ações de usuários nem alertas de segurança.
 - Não há scanner de vulnerabilidades integrado ao CI; `pip check` verifica dependências incompatíveis, não CVEs.
 
@@ -89,6 +90,7 @@ Preservar os módulos atuais e separar responsabilidades por serviços, sem uma 
 
 - [OWASP Top 10:2025](https://top10.owasp.org/2025/): referência de conscientização para riscos web, incluindo controle de acesso, configuração, cadeia de fornecimento, autenticação e tratamento de exceções.
 - [OWASP ASVS 5.0](https://asvs.owasp.org/): base verificável para requisitos e testes de segurança de aplicações.
+- [OpenPyXL — Security](https://openpyxl.readthedocs.io/en/stable/#security): recomenda instalar `defusedxml` para mitigar ataques de expansão XML.
 - [STRIDE](threat_model.md): classificação de ameaças adotada no modelo do DataVision.
 
 Esta arquitetura é um plano de evolução e não uma declaração de conformidade, certificação ou invulnerabilidade.

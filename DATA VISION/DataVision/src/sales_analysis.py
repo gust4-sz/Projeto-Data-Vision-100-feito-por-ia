@@ -60,8 +60,8 @@ def preparar_vendas(df):
 
     # Inputs finitos ainda podem gerar overflow durante a multiplicação.
     with np.errstate(over="ignore", invalid="ignore"):
-        vendas["faturamento"] = vendas["quantidade"] * vendas["preco_unitario"]
-        vendas["custo_total"] = vendas["quantidade"] * vendas["custo_unitario"]
+        vendas["faturamento"] = vendas["quantidade"] * vendas["preco_unitario"].astype(float)
+        vendas["custo_total"] = vendas["quantidade"] * vendas["custo_unitario"].astype(float)
         vendas["lucro_bruto"] = vendas["faturamento"] - vendas["custo_total"]
 
     colunas_financeiras = ("faturamento", "custo_total", "lucro_bruto")

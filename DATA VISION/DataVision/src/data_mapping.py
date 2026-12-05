@@ -101,7 +101,13 @@ def mapear_para_vendas(dados, mapeamento):
         linhas["id_venda"] = [f"IMP-{indice + 1:07d}" for indice in range(len(dados))]
     else:
         linhas["id_venda"] = dados[mapeamento["id_venda"]]
-    linhas["data"] = pd.to_datetime(dados[mapeamento["data"]], errors="coerce", dayfirst=True)
+    datas = dados[mapeamento["data"]].astype("string").str.strip()
+    iso = datas.str.match(r"^\d{4}-\d{2}-\d{2}(?:$|[ T])", na=False)
+    linhas["data"] = pd.to_datetime(datas.where(iso), format="ISO8601", errors="coerce", utc=True)
+    linhas.loc[~iso, "data"] = pd.to_datetime(
+        datas.loc[~iso], format="mixed", dayfirst=True, errors="coerce", utc=True
+    )
+    linhas["data"] = linhas["data"].dt.tz_localize(None)
 
     for campo in ("produto", "categoria", "vendedor"):
         linhas[campo] = (

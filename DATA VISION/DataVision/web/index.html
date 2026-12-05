@@ -1,0 +1,84 @@
+﻿<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Painel de inteligência comercial DataVision">
+  <title>DataVision | Nexus Commerce</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="/"><span class="brand-icon" aria-hidden="true">▥</span><span>DataVision<small>NEXUS COMMERCE</small></span></a>
+    <nav aria-label="Painel">
+      <a href="#visao" aria-current="location"><span aria-hidden="true">◫</span> Visão geral</a>
+      <a href="#desempenho"><span aria-hidden="true">◴</span> Desempenho</a>
+      <a href="#vendas"><span aria-hidden="true">▤</span> Vendas e relatórios</a>
+    </nav>
+    <div class="source">
+      <label for="base">Base de dados</label>
+      <select id="base"><option value="demo">Vendas de demonstração</option><option value="test">Base de teste</option></select>
+      <button type="button" id="import-open">Importar CSV ou Excel</button>
+      <p id="quality"></p>
+      <a id="issues" hidden>Baixar inconsistências</a>
+    </div>
+  </aside>
+  <main id="visao">
+    <header class="hero">
+      <div class="eyebrow">INTELIGÊNCIA COMERCIAL</div>
+      <h1>Visão geral de vendas</h1>
+      <p>Veja como faturamento, lucro e volume de vendas evoluem no período.</p>
+    </header>
+    <p id="status" role="status" hidden></p>
+    <form id="filters" aria-label="Filtros do painel">
+      <label>De<input id="start" type="date"></label>
+      <label>Até<input id="end" type="date"></label>
+      <label>Categoria<select id="categoria"></select></label>
+      <label>Produto<select id="produto"></select></label>
+      <label>Vendedor<select id="vendedor"></select></label>
+      <button type="button" id="reset">Limpar</button>
+    </form>
+    <section id="metrics" class="metrics" aria-label="Indicadores comerciais"></section>
+    <section id="desempenho" class="charts" aria-label="Desempenho comercial">
+      <article class="panel trend">
+        <h2>Evolução mensal</h2>
+        <p id="legend"></p>
+        <canvas id="chart" role="img" aria-describedby="legend"></canvas>
+        <details><summary>Ver valores por mês</summary><div id="monthly" class="table-wrap"></div></details>
+      </article>
+      <article class="panel">
+        <h2>Categorias</h2>
+        <p id="category-label"></p>
+        <div id="categories" class="ranking"></div>
+      </article>
+      <article class="panel">
+        <h2>Produtos</h2>
+        <p id="product-label"></p>
+        <div id="products" class="ranking"></div>
+      </article>
+      <article class="panel">
+        <h2>Vendedores</h2>
+        <p>Ordenados por faturamento</p>
+        <div id="sellers" class="ranking"></div>
+      </article>
+    </section>
+    <section id="vendas" class="panel sales">
+      <header><div><h2>Vendas no período</h2><p id="count"></p></div>
+        <div class="actions"><a id="csv">Baixar CSV</a><a id="xlsx">Baixar Excel</a></div>
+      </header>
+      <div id="sales-table" class="table-wrap"></div>
+      <div class="pagination"><button id="previous" type="button">Anterior</button><span id="page"></span><button id="next" type="button">Próxima</button></div>
+    </section>
+  </main>
+  <dialog id="import-dialog">
+    <form id="import-form">
+      <h2>Importar base de vendas</h2>
+      <label>Arquivo CSV ou XLSX<input type="file" id="file" accept=".csv,.xlsx" required></label>
+      <p id="import-status" role="status"></p>
+      <div id="mapping"></div>
+      <div class="actions"><button id="cancel" type="button">Cancelar</button><button class="primary" id="import-submit">Ler colunas</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -38,3 +38,12 @@ def test_mapeamento_requer_data_e_faturamento_calculavel():
 
     with pytest.raises(ValueError, match="data da venda"):
         mapear_para_vendas(bruto, mapeamento)
+
+
+def test_preserva_datas_iso_e_brasileiras_na_mesma_coluna():
+    bruto = pd.DataFrame({"Date": ["2026-01-05", "01/02/2026", "inválida"], "Total": [5, 10, 15]})
+    vendas, _, _ = mapear_para_vendas(bruto, sugerir_mapeamento(bruto.columns))
+
+    assert vendas.loc[0, "data"] == pd.Timestamp("2026-01-05")
+    assert vendas.loc[1, "data"] == pd.Timestamp("2026-02-01")
+    assert pd.isna(vendas.loc[2, "data"])

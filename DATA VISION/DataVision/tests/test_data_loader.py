@@ -1,10 +1,17 @@
 from io import BytesIO
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import pandas as pd
 import pytest
+from openpyxl import Workbook
 
+import security.file_security as file_security
 import src.data_loader as data_loader
-from src.data_loader import carregar_dados, carregar_upload_bruto
+from src.data_loader import (
+    carregar_dados,
+    carregar_upload_bruto,
+    normalizar_nome_arquivo_upload,
+)
 
 
 def test_carrega_csv_e_xlsx(vendas_validas, tmp_path):
@@ -20,6 +27,17 @@ def test_carrega_csv_e_xlsx(vendas_validas, tmp_path):
 def test_carrega_csv_em_cp1252(vendas_validas, tmp_path):
     arquivo = tmp_path / "vendas_windows.csv"
     vendas_validas.loc[:, "categoria"] = "Informática"
+    vendas_validas.to_csv(arquivo, index=False, encoding="cp1252")
+
+    dados = carregar_dados(arquivo)
+
+    assert dados.loc[0, "categoria"] == "Informática"
+
+
+def test_carrega_csv_cp1252_com_caractere_depois_da_amostra(vendas_validas, tmp_path):
+    arquivo = tmp_path / "vendas_cp1252_tardia.csv"
+    vendas_validas.loc[0, "produto"] = "M" * 9_000
+    vendas_validas.loc[0, "categoria"] = "Informática"
     vendas_validas.to_csv(arquivo, index=False, encoding="cp1252")
 
     dados = carregar_dados(arquivo)
@@ -98,6 +116,11 @@ def test_upload_bruto_rejeita_arquivo_vazio():
         carregar_upload_bruto("vazio.csv", b"Date,Item\n")
 
 
+def test_upload_csv_malformado_mostra_erro_controlado():
+    with pytest.raises(ValueError, match="CSV está malformado"):
+        carregar_upload_bruto("malformado.csv", b'data,produto\n2026-01-01,"sem fechar\n')
+
+
 def test_upload_bruto_rejeita_cabecalhos_csv_duplicados():
     with pytest.raises(ValueError, match="colunas duplicados"):
         carregar_upload_bruto("duplicado.csv", b"Date,Date\n2026-01-01,2026-01-02\n")
@@ -114,7 +137,158 @@ def test_upload_bruto_rejeita_cabecalhos_xlsx_duplicados():
 
 
 def test_upload_rejeita_arquivo_acima_do_limite(monkeypatch):
-    monkeypatch.setattr(data_loader, "LIMITE_UPLOAD_BYTES", 4)
+    monkeypatch.setattr(file_security, "LIMITE_UPLOAD_BYTES", 4)
 
     with pytest.raises(ValueError, match="limite de 1 MB"):
         carregar_upload_bruto("grande.csv", b"Date,Item\n")
+
+
+def test_nome_de_upload_remove_caminhos():
+    assert normalizar_nome_arquivo_upload(r"..\..\vendas.csv") == "vendas.csv"
+
+
+@pytest.mark.parametrize("nome", ["", "../", "vendas\x00.csv", "x" * 256 + ".csv"])
+def test_nome_de_upload_rejeita_valores_invalidos(nome):
+    with pytest.raises(ValueError, match="nome do arquivo"):
+        normalizar_nome_arquivo_upload(nome)
+
+
+def test_upload_rejeita_xlsx_sem_assinatura_zip():
+    with pytest.raises(ValueError, match="XLSX válida ou está corrompido"):
+        carregar_upload_bruto("falso.xlsx", b"isto nao e uma planilha")
+
+
+def test_upload_rejeita_binario_disfarcado_de_csv(vendas_validas):
+    arquivo = BytesIO()
+    vendas_validas.to_excel(arquivo, index=False)
+
+    with pytest.raises(ValueError, match="bytes nulos"):
+        carregar_upload_bruto("planilha.csv", arquivo.getvalue())
+
+
+def test_upload_csv_rejeita_mais_registros_que_o_limite(monkeypatch):
+    monkeypatch.setattr(file_security, "LIMITE_LINHAS_UPLOAD", 1)
+    conteudo = b"data,produto\n2026-01-01,Mouse\n2026-01-02,Teclado\n"
+
+    with pytest.raises(ValueError, match="limite de 1 registro"):
+        carregar_upload_bruto("grande.csv", conteudo)
+
+
+def test_upload_csv_rejeita_mais_colunas_que_o_limite(monkeypatch):
+    monkeypatch.setattr(file_security, "LIMITE_COLUNAS_UPLOAD", 2)
+
+    with pytest.raises(ValueError, match="limite de 2 colunas"):
+        carregar_upload_bruto("largo.csv", b"data,produto,regiao\n2026-01-01,Mouse,Sul\n")
+
+
+def test_upload_csv_rejeita_nome_de_coluna_extenso():
+    cabecalho = "x" * (data_loader.LIMITE_CARACTERES_CABECALHO + 1)
+
+    with pytest.raises(ValueError, match="nome de coluna muito extenso"):
+        carregar_upload_bruto("cabecalho_longo.csv", f"{cabecalho}\nvalor\n".encode())
+
+
+def test_upload_csv_rejeita_mais_celulas_que_o_limite(monkeypatch):
+    monkeypatch.setattr(file_security, "LIMITE_CELULAS_UPLOAD", 3)
+
+    with pytest.raises(ValueError, match="limite de 3 células"):
+        carregar_upload_bruto(
+            "muitas_celulas.csv",
+            b"data,produto\n2026-01-01,Mouse\n2026-01-02,Teclado\n",
+        )
+
+
+def test_upload_xlsx_rejeita_mais_registros_que_o_limite(monkeypatch, vendas_validas):
+    monkeypatch.setattr(file_security, "LIMITE_LINHAS_UPLOAD", 1)
+    arquivo = BytesIO()
+    vendas_validas.to_excel(arquivo, index=False)
+
+    with pytest.raises(ValueError, match="limite de 1 registro"):
+        carregar_upload_bruto("muitas_linhas.xlsx", arquivo.getvalue())
+
+
+def test_upload_xlsx_valida_primeira_aba_mesmo_quando_outra_esta_ativa(monkeypatch):
+    monkeypatch.setattr(file_security, "LIMITE_LINHAS_UPLOAD", 1)
+    workbook = Workbook()
+    primeira = workbook.active
+    primeira.append(["data", "produto"])
+    primeira.append(["2026-01-01", "Mouse"])
+    primeira.append(["2026-01-02", "Teclado"])
+    segunda = workbook.create_sheet("Pequena")
+    segunda.append(["data", "produto"])
+    segunda.append(["2026-01-01", "Mouse"])
+    workbook.active = 1
+    arquivo = BytesIO()
+    workbook.save(arquivo)
+
+    with pytest.raises(ValueError, match="limite de 1 registro"):
+        carregar_upload_bruto("abas.xlsx", arquivo.getvalue())
+
+
+def test_upload_xlsx_rejeita_mais_colunas_que_o_limite(monkeypatch):
+    monkeypatch.setattr(file_security, "LIMITE_COLUNAS_UPLOAD", 2)
+    arquivo = BytesIO()
+    pd.DataFrame({"data": ["2026-01-01"], "produto": ["Mouse"], "regiao": ["Sul"]}).to_excel(
+        arquivo, index=False
+    )
+
+    with pytest.raises(ValueError, match="limite de 2 colunas"):
+        carregar_upload_bruto("muitas_colunas.xlsx", arquivo.getvalue())
+
+
+def test_upload_xlsx_rejeita_expansao_descompactada_acima_do_limite(monkeypatch, vendas_validas):
+    monkeypatch.setattr(file_security, "LIMITE_XLSX_DESCOMPACTADO_BYTES", 512)
+    arquivo = BytesIO()
+    vendas_validas.to_excel(arquivo, index=False)
+
+    with pytest.raises(ValueError, match="após descompactação"):
+        carregar_upload_bruto("expansao.xlsx", arquivo.getvalue())
+
+
+def test_upload_xlsx_rejeita_expansao_zip_excessiva():
+    arquivo = BytesIO()
+    with ZipFile(arquivo, "w", compression=ZIP_DEFLATED) as pacote:
+        pacote.writestr("[Content_Types].xml", "<Types/>")
+        pacote.writestr("_rels/.rels", "<Relationships/>")
+        pacote.writestr("xl/workbook.xml", "<workbook/>")
+        pacote.writestr("xl/payload.xml", "A" * 100_000)
+
+    with pytest.raises(ValueError, match="taxa de expansão"):
+        carregar_upload_bruto("compactado.xlsx", arquivo.getvalue())
+
+
+def test_upload_xlsx_rejeita_entidades_xml(vendas_validas):
+    original = BytesIO()
+    vendas_validas.to_excel(original, index=False)
+    malicioso = BytesIO()
+    with ZipFile(BytesIO(original.getvalue()), "r") as pacote_original:
+        with ZipFile(malicioso, "w") as pacote_modificado:
+            for componente in pacote_original.infolist():
+                conteudo = pacote_original.read(componente.filename)
+                if componente.filename == "xl/worksheets/sheet1.xml":
+                    conteudo = (
+                        b'<?xml version="1.0"?><!DOCTYPE x '
+                        b'[<!ENTITY x "expansion">]><worksheet '
+                        b'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                        b'<sheetData><row r="1"><c r="A1" t="inlineStr">'
+                        b'<is><t>&x;</t></is></c></row></sheetData></worksheet>'
+                    )
+                pacote_modificado.writestr(componente, conteudo)
+
+    with pytest.raises(ValueError, match="planilha XLSX está malformada ou corrompida"):
+        carregar_upload_bruto("entidade.xlsx", malicioso.getvalue())
+
+
+def test_parser_xlsx_usa_defusedxml():
+    from openpyxl.xml import DEFUSEDXML
+
+    assert DEFUSEDXML is True
+
+
+def test_carregar_dados_local_aplica_limite_de_tamanho(tmp_path, monkeypatch):
+    arquivo = tmp_path / "grande.csv"
+    arquivo.write_bytes(b"Date,Item\n")
+    monkeypatch.setattr(file_security, "LIMITE_UPLOAD_BYTES", 4)
+
+    with pytest.raises(ValueError, match="limite de 1 MB"):
+        carregar_dados(arquivo)

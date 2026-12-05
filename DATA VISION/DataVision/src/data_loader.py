@@ -5,8 +5,24 @@ from io import BytesIO, StringIO
 from pathlib import Path
 
 import pandas as pd
-from openpyxl import load_workbook
 
+from security.file_security import (
+    ErroValidacaoArquivo,
+    LIMITE_CARACTERES_CABECALHO,
+    LIMITE_COLUNAS_UPLOAD,
+    LIMITE_CELULAS_UPLOAD,
+    LIMITE_ENTRADAS_XLSX,
+    LIMITE_LINHAS_UPLOAD,
+    LIMITE_TAXA_EXPANSAO_XLSX,
+    LIMITE_UPLOAD_BYTES,
+    LIMITE_XLSX_DESCOMPACTADO_BYTES,
+    normalizar_nome_arquivo_upload,
+    validar_csv_arquivo,
+    validar_csv_bytes,
+    validar_planilha_xlsx,
+    validar_tamanho_bytes,
+    validar_tamanho_upload,
+)
 from .data_cleaner import validar_colunas
 
 
@@ -14,7 +30,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 ARQUIVO = BASE_DIR / "data" / "raw" / "vendas.csv"
 EXTENSOES_ACEITAS = {".csv", ".xlsx"}
 COLUNAS_NUMERICAS = {"quantidade", "preco_unitario", "custo_unitario"}
-LIMITE_UPLOAD_BYTES = 50 * 1024 * 1024
 
 
 def _detectar_separadores_numericos(amostra, separador):
@@ -71,7 +86,12 @@ def _opcoes_csv(amostra_bytes):
     except csv.Error:
         separador = ","
 
-    decimal, milhares = _detectar_separadores_numericos(amostra, separador)
+    try:
+        decimal, milhares = _detectar_separadores_numericos(amostra, separador)
+    except csv.Error as erro:
+        raise ErroValidacaoArquivo(
+            "O CSV está malformado; confira aspas e separadores."
+        ) from erro
     return {
         "encoding": encoding,
         "sep": separador,
@@ -80,79 +100,87 @@ def _opcoes_csv(amostra_bytes):
     }
 
 
-def _validar_cabecalho_csv(amostra_bytes, opcoes):
-    """Detecta nomes repetidos antes que o Pandas acrescente sufixos às colunas."""
-    try:
-        amostra = amostra_bytes.decode(opcoes["encoding"])
-    except UnicodeDecodeError:
-        amostra = amostra_bytes.decode("cp1252")
-    leitor = csv.reader(StringIO(amostra), delimiter=opcoes["sep"])
-    cabecalho = next(leitor, [])
-    nomes = [str(nome).strip() for nome in cabecalho]
-    duplicadas = pd.Index(nomes)[pd.Index(nomes).duplicated()].unique().tolist()
-    if duplicadas:
-        raise ValueError("O arquivo contém nomes de colunas duplicados: " + ", ".join(duplicadas))
-
-
-def _validar_cabecalho_xlsx(arquivo):
-    """Inspeciona a primeira linha sem deixar o Pandas ocultar cabeçalhos repetidos."""
-    workbook = load_workbook(arquivo, read_only=True, data_only=True)
-    try:
-        planilha = workbook.active
-        cabecalho = next(
-            planilha.iter_rows(min_row=1, max_row=1, values_only=True),
-            (),
-        )
-        nomes = [str(nome).strip() if nome is not None else "" for nome in cabecalho]
-        if any(not nome for nome in nomes):
-            raise ValueError("A primeira linha da planilha contém coluna sem nome.")
-        duplicadas = pd.Index(nomes)[pd.Index(nomes).duplicated()].unique().tolist()
-        if duplicadas:
-            raise ValueError(
-                "O arquivo contém nomes de colunas duplicados: " + ", ".join(duplicadas)
-            )
-    finally:
-        workbook.close()
-
-
-def _ler_xlsx_bytes(conteudo):
-    arquivo = BytesIO(conteudo)
-    _validar_cabecalho_xlsx(arquivo)
-    arquivo.seek(0)
-    return pd.read_excel(arquivo, engine="openpyxl")
-
-
-def _ler_xlsx_arquivo(caminho):
-    _validar_cabecalho_xlsx(caminho)
-    return pd.read_excel(caminho, engine="openpyxl")
-
-
 def _ler_csv(conteudo):
-    """Lê bytes de upload CSV comum ou brasileiro."""
-    opcoes = _opcoes_csv(conteudo[:8192])
-    _validar_cabecalho_csv(conteudo[:8192], opcoes)
+    """Valida e lê bytes de upload CSV comum ou brasileiro."""
+    if b"\x00" in conteudo:
+        raise ErroValidacaoArquivo(
+            "O arquivo CSV contém bytes nulos e não parece ser texto válido."
+        )
+    try:
+        opcoes = _opcoes_csv(conteudo[:8192])
+    except UnicodeDecodeError as erro:
+        raise ErroValidacaoArquivo("A codificação do CSV não é suportada.") from erro
+    validar_csv_bytes(conteudo, opcoes)
     try:
         return pd.read_csv(BytesIO(conteudo), **opcoes)
-    except UnicodeDecodeError:
+    except UnicodeDecodeError as erro:
         if opcoes["encoding"] != "utf-8-sig":
-            raise
+            raise ErroValidacaoArquivo("A codificação do CSV não é suportada.") from erro
         opcoes["encoding"] = "cp1252"
-        return pd.read_csv(BytesIO(conteudo), **opcoes)
+        try:
+            return pd.read_csv(BytesIO(conteudo), **opcoes)
+        except Exception as erro_csv:
+            raise ErroValidacaoArquivo(
+                "O CSV não pôde ser lido; confira sua estrutura e codificação."
+            ) from erro_csv
+    except Exception as erro:
+        raise ErroValidacaoArquivo(
+            "O CSV não pôde ser lido; confira sua estrutura e codificação."
+        ) from erro
 
 
 def _ler_csv_arquivo(caminho):
-    """Detecta o dialeto com uma amostra e deixa o Pandas ler o arquivo."""
-    with Path(caminho).open("rb") as arquivo:
+    """Detecta o dialeto e valida arquivo local antes de entregá-lo ao Pandas."""
+    caminho = Path(caminho)
+    with caminho.open("rb") as arquivo:
         amostra = arquivo.read(8192)
-    opcoes = _opcoes_csv(amostra)
-    _validar_cabecalho_csv(amostra, opcoes)
+    try:
+        opcoes = _opcoes_csv(amostra)
+    except UnicodeDecodeError as erro:
+        raise ErroValidacaoArquivo("A codificação do CSV não é suportada.") from erro
+    validar_csv_arquivo(caminho, opcoes)
     try:
         return pd.read_csv(caminho, **opcoes)
-    except UnicodeDecodeError:
+    except UnicodeDecodeError as erro:
         if opcoes["encoding"] != "utf-8-sig":
-            raise
+            raise ErroValidacaoArquivo("A codificação do CSV não é suportada.") from erro
         opcoes["encoding"] = "cp1252"
-        return pd.read_csv(caminho, **opcoes)
+        try:
+            return pd.read_csv(caminho, **opcoes)
+        except Exception as erro_csv:
+            raise ErroValidacaoArquivo(
+                "O CSV não pôde ser lido; confira sua estrutura e codificação."
+            ) from erro_csv
+    except Exception as erro:
+        raise ErroValidacaoArquivo(
+            "O CSV não pôde ser lido; confira sua estrutura e codificação."
+        ) from erro
+
+
+def _ler_xlsx_bytes(conteudo):
+    try:
+        arquivo = BytesIO(conteudo)
+        validar_planilha_xlsx(arquivo)
+        arquivo.seek(0)
+        return pd.read_excel(arquivo, engine="openpyxl")
+    except ErroValidacaoArquivo:
+        raise
+    except Exception as erro:
+        raise ErroValidacaoArquivo(
+            "A planilha XLSX não pôde ser lida; confira se está íntegra e dentro dos limites."
+        ) from erro
+
+
+def _ler_xlsx_arquivo(caminho):
+    try:
+        validar_planilha_xlsx(caminho)
+        return pd.read_excel(caminho, engine="openpyxl")
+    except ErroValidacaoArquivo:
+        raise
+    except Exception as erro:
+        raise ErroValidacaoArquivo(
+            "A planilha XLSX não pôde ser lida; confira se está íntegra e dentro dos limites."
+        ) from erro
 
 
 def _validar_e_normalizar_colunas(dados):
@@ -164,33 +192,26 @@ def _validar_e_normalizar_colunas(dados):
 def _normalizar_colunas(dados):
     nomes = [str(coluna).strip() for coluna in dados.columns]
     if any(not nome for nome in nomes):
-        raise ValueError("O arquivo contém coluna sem nome.")
-    duplicadas = pd.Index(nomes)[pd.Index(nomes).duplicated()].unique().tolist()
-    if duplicadas:
-        raise ValueError("O arquivo contém nomes de colunas duplicados: " + ", ".join(duplicadas))
+        raise ErroValidacaoArquivo("O arquivo contém coluna sem nome.")
+    if len(nomes) != len(set(nomes)):
+        raise ErroValidacaoArquivo("O arquivo contém nomes de colunas duplicados.")
     dados.columns = nomes
     return dados
 
 
-def _validar_tamanho_upload(conteudo):
-    if not isinstance(conteudo, (bytes, bytearray)):
-        raise ValueError("O conteúdo do arquivo deve ser enviado em bytes.")
-    if len(conteudo) > LIMITE_UPLOAD_BYTES:
-        limite_mb = max(1, (LIMITE_UPLOAD_BYTES + 1024 * 1024 - 1) // (1024 * 1024))
-        raise ValueError(f"O arquivo excede o limite de {limite_mb} MB.")
-
-
 def _carregar_upload(nome_arquivo, conteudo):
-    _validar_tamanho_upload(conteudo)
+    validar_tamanho_upload(conteudo)
+    nome_arquivo = normalizar_nome_arquivo_upload(nome_arquivo)
     extensao = Path(nome_arquivo).suffix.lower()
     if extensao not in EXTENSOES_ACEITAS:
         aceitas = ", ".join(sorted(EXTENSOES_ACEITAS))
-        raise ValueError(f"Formato não suportado: {extensao or '(sem extensão)'}. Use {aceitas}.")
+        raise ErroValidacaoArquivo(
+            f"Formato não suportado: {extensao or '(sem extensão)'}. Use {aceitas}."
+        )
 
-    if extensao == ".csv":
-        dados = _ler_csv(conteudo)
-    else:
-        dados = _ler_xlsx_bytes(conteudo)
+    dados = _ler_csv(conteudo) if extensao == ".csv" else _ler_xlsx_bytes(conteudo)
+    if dados.empty:
+        raise ErroValidacaoArquivo("O arquivo não contém registros para importar.")
     return _validar_e_normalizar_colunas(dados)
 
 
@@ -201,22 +222,19 @@ def carregar_upload(nome_arquivo, conteudo):
 
 def carregar_upload_bruto(nome_arquivo, conteudo):
     """Lê CSV/XLSX sem exigir esquema fixo, para permitir mapeamento de colunas."""
-    _validar_tamanho_upload(conteudo)
+    validar_tamanho_upload(conteudo)
+    nome_arquivo = normalizar_nome_arquivo_upload(nome_arquivo)
     extensao = Path(nome_arquivo).suffix.lower()
     if extensao not in EXTENSOES_ACEITAS:
         aceitas = ", ".join(sorted(EXTENSOES_ACEITAS))
-        raise ValueError(
+        raise ErroValidacaoArquivo(
             f"Formato não suportado: {extensao or '(sem extensão)'}. Use {aceitas}."
         )
 
-    dados = (
-        _ler_csv(conteudo)
-        if extensao == ".csv"
-        else _ler_xlsx_bytes(conteudo)
-    )
+    dados = _ler_csv(conteudo) if extensao == ".csv" else _ler_xlsx_bytes(conteudo)
     dados = _normalizar_colunas(dados)
     if dados.empty or len(dados.columns) == 0:
-        raise ValueError("O arquivo não contém registros para importar.")
+        raise ErroValidacaoArquivo("O arquivo não contém registros para importar.")
     return dados
 
 
@@ -229,12 +247,11 @@ def carregar_dados(caminho=ARQUIVO):
     extensao = caminho.suffix.lower()
     if extensao not in EXTENSOES_ACEITAS:
         aceitas = ", ".join(sorted(EXTENSOES_ACEITAS))
-        raise ValueError(f"Formato não suportado: {extensao or '(sem extensão)'}. Use {aceitas}.")
-    dados = (
-        _ler_csv_arquivo(caminho)
-        if extensao == ".csv"
-        else _ler_xlsx_arquivo(caminho)
-    )
+        raise ErroValidacaoArquivo(
+            f"Formato não suportado: {extensao or '(sem extensão)'}. Use {aceitas}."
+        )
+    validar_tamanho_bytes(caminho.stat().st_size)
+    dados = _ler_csv_arquivo(caminho) if extensao == ".csv" else _ler_xlsx_arquivo(caminho)
     return _validar_e_normalizar_colunas(dados)
 
 

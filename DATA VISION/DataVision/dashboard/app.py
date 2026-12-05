@@ -23,7 +23,7 @@ from src.data_cleaner import (  # noqa: E402
     padronizar_dados,
     separar_para_investigacao,
 )
-from src.data_loader import carregar_upload  # noqa: E402
+from src.data_loader import carregar_upload, normalizar_nome_arquivo_upload  # noqa: E402
 from src.reports import gerar_excel_em_memoria  # noqa: E402
 from src.export_safety import proteger_dados_para_planilha  # noqa: E402
 from src.formatting import (  # noqa: E402
@@ -153,6 +153,7 @@ def main():
 
     if not base_importada:
         try:
+            nome = normalizar_nome_arquivo_upload(nome)
             dados, pendencias, total_original = carregar_e_limpar(nome, conteudo)
             st.session_state["dv_dados_validos"] = dados
             st.session_state["dv_pendencias"] = pendencias
@@ -161,8 +162,14 @@ def main():
             st.session_state["dv_quantidade_disponivel"] = True
             st.session_state["dv_nome_base"] = nome
             st.session_state["dv_dataset_id"] = hashlib.sha256(conteudo).hexdigest()[:16]
-        except Exception as erro:
+        except ValueError as erro:
             st.error(f"Não foi possível carregar os dados: {erro}")
+            st.stop()
+        except Exception:
+            st.error(
+                "Não foi possível carregar esse arquivo. Confira o formato, o conteúdo "
+                "e os limites de importação."
+            )
             st.stop()
 
     if dados.empty:

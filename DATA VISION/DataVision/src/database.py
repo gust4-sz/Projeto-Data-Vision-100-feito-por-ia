@@ -314,6 +314,17 @@ def consultar_base(dataset_id, caminho=CAMINHO_BANCO):
         )
 
 
+def consultar_metadados_base(dataset_id, caminho=CAMINHO_BANCO):
+    """Consulta as informações de uma base sem carregar suas vendas."""
+    inicializar_banco(caminho)
+    with conectar(caminho) as conexao:
+        return conexao.execute(
+            "SELECT registros_recebidos, custo_disponivel, quantidade_disponivel "
+            "FROM bases_dados WHERE dataset_id = ?",
+            (str(dataset_id),),
+        ).fetchone()
+
+
 def consultar_pendencias_base(dataset_id, caminho=CAMINHO_BANCO):
     """Recupera registros de investigação preservados com uma base importada."""
     inicializar_banco(caminho)
